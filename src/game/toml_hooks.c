@@ -3796,6 +3796,17 @@ void rs64_th_updateHangarBayScene_800ABAA0(uint8_t* rdram, recomp_context* ctx) 
     ctx->f2.fl *= rs64_rate_scale();
 }
 
+// cinematicLoopBody 0x800A6154 / runModelViewerLoop 0x800CA4BC: $v0 = this pilot has seen the scene, which only decides whether A / START skip it. The saved bits stay as they are.
+void rs64_th_cinematicLoopBody_800A6154(uint8_t* rdram, recomp_context* ctx) {
+
+    ctx->r2 = 1;
+}
+
+void rs64_th_runModelViewerLoop_800CA4BC(uint8_t* rdram, recomp_context* ctx) {
+
+    ctx->r2 = 1;
+}
+
 // runModelViewerLoop 0x800CA51C, where the crawl ends: $s0 holds the A/START that ended it early (0 when it ran out).
 void rs64_th_runModelViewerLoop_800CA51C(uint8_t* rdram, recomp_context* ctx) {
 

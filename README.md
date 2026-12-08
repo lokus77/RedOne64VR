@@ -15,6 +15,7 @@ Changes from the original:
 - Optional higher-resolution PC textures (explosions, seven buildings, HUD icons), made from the player's own copy of the PC game.
 - Floor and back wall in the X-wing's cockpit.
 - VR controllers: Y enters and leaves the cockpit, the right grip rolls.
+- The intro, the opening crawls and the cutscenes can be skipped the first time too (A, right trigger or Menu in VR).
 
 How to build it: [tools/redone64vr](tools/redone64vr/README.md).
 
@@ -33,6 +34,7 @@ Cambios respecto al original:
 - Texturas de PC opcionales en más resolución (explosiones, siete edificios e iconos del HUD), creadas desde la copia de PC del jugador.
 - Suelo y mamparo trasero en la cabina del ala-X.
 - Mandos VR: Y entra y sale de la cabina, y el grip derecho hace el alabeo.
+- La intro, las letras y los vídeos se pueden saltar también la primera vez (A, gatillo derecho o Menú en VR).
 
 ---
 

@@ -22,6 +22,8 @@ Mandos VR en vuelo
   Stick derecho              tamaño del jugador
   Menú                       pausa
 
+Saltar la intro, las letras y los vídeos: A, gatillo derecho o Menú.
+
 Invertir el eje Y: OPCIONES > OPCIONES DE CONTROL > INVERTIR EJE Y. Solo afecta al vuelo, no a los menús ni al AT-ST.
 
 Texturas de PC (opcional)

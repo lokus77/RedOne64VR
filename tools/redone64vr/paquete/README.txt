@@ -22,6 +22,8 @@ VR controllers in flight
   Right thumbstick           player size
   Menu                       pause
 
+Skip the intro, the crawls and the cutscenes: A, right trigger or Menu.
+
 Invert the Y axis: OPTIONS > CONTROLLER SETTINGS > INVERT FLIGHT Y. It only affects flight, not the menus or the AT-ST.
 Spanish: OPTIONS > LANGUAGE, or the "Jugar" .bat files.
 

@@ -93,6 +93,7 @@ rs64::input::Device last_device() {
 
 // The VR controllers as the game's input poll last read them, for the bindings and the rebind capture; g_vr_ok is false without a session or input focus.
 static std::atomic<bool> g_vr_ok{false};
+extern "C" int rs64_crawl_playing(void);
 static std::atomic<uint32_t> g_vr_buttons{0};
 static std::atomic<float> g_vr_x{0.0f};
 static std::atomic<float> g_vr_y{0.0f};
@@ -1695,6 +1696,9 @@ static bool get_n64_input_live(int controller_num, uint16_t* buttons, float* x, 
 
     // Flying only: menus, the pause menu and the AT-ST (its stick y walks) keep theirs, and so does looking around with C-Up held.
     if (invert_y && menu_ctx == rs64::touch::Context::Flight && !rs64::host::flag("atst_active") && !(btn & N64_U_CBUTTONS)) *y = -*y;
+
+    // A cutscene or crawl is skipped with A / START; in VR those are the right trigger and Menu, so the A button does it too.
+    if (st.vr && (st.vr_buttons >> rs64::input::VrA & 1u) && (menu_ctx == rs64::touch::Context::Cutscene || rs64_state_in_cinematic() || rs64_crawl_playing())) btn |= N64_A_BUTTON;
 
     if (st.vr) btn = vr_cockpit_toggle(btn, menu_ctx == rs64::touch::Context::Flight && !rs64::host::flag("atst_active"));
 

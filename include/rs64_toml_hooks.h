@@ -427,6 +427,8 @@ void rs64_th_computeRandomizedOrientationFrame_800F3730(uint8_t* rdram, recomp_c
 void rs64_th_computeRandomizedOrientationFrame_800F3914(uint8_t* rdram, recomp_context* ctx);
 void rs64_th_computeRandomizedOrientationFrame_800F3B84(uint8_t* rdram, recomp_context* ctx);
 void rs64_th_runModelViewerLoop_800CA51C(uint8_t* rdram, recomp_context* ctx);
+void rs64_th_runModelViewerLoop_800CA4BC(uint8_t* rdram, recomp_context* ctx);
+void rs64_th_cinematicLoopBody_800A6154(uint8_t* rdram, recomp_context* ctx);
 void rs64_scene_skipped(const char* flag);
 int rs64_crawl_playing(void);
 float rs64_rate_scale(void);

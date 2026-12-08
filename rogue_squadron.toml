@@ -3440,6 +3440,17 @@ before_vram = 0x800F3B84
 text = '{ rs64_th_computeRandomizedOrientationFrame_800F3B84(rdram, ctx); }'
 
 
+# A / START skip the boot intro, the mission cutscenes and the opening crawls the first time too, not only once the pilot has seen them (isUnlockBitSet).
+[[patches.hook]]
+func = "cinematicLoopBody"
+before_vram = 0x800A6154
+text = '{ rs64_th_cinematicLoopBody_800A6154(rdram, ctx); }'
+
+[[patches.hook]]
+func = "runModelViewerLoop"
+before_vram = 0x800CA4BC
+text = '{ rs64_th_runModelViewerLoop_800CA4BC(rdram, ctx); }'
+
 # Co-op shares only a crawl skip the game took: a press it ignored does not end the crawl.
 [[patches.hook]]
 func = "runModelViewerLoop"
