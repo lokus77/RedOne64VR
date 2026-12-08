@@ -17,6 +17,21 @@ Changes from the original:
 - VR controllers: Y enters and leaves the cockpit, the right grip rolls.
 - The intro, the opening crawls and the cutscenes can be skipped the first time too (A, right trigger or Menu in VR).
 
+**VR controllers**
+
+| Control | Action |
+| --- | --- |
+| Left stick | Steer |
+| Right / left trigger | Accelerate / brake |
+| A / B | Lasers / secondary weapon |
+| X | Special |
+| Y | Cockpit view (press again to leave it) |
+| Right grip | Roll |
+| Left stick click | Switch view |
+| Right stick click | Fire mode |
+| Right stick up / down | Change your size (world scale) |
+| Menu | Pause |
+
 How to build it: [tools/redone64vr](tools/redone64vr/README.md).
 
 ---
@@ -35,6 +50,21 @@ Cambios respecto al original:
 - Suelo y mamparo trasero en la cabina del ala-X.
 - Mandos VR: Y entra y sale de la cabina, y el grip derecho hace el alabeo.
 - La intro, las letras y los vídeos se pueden saltar también la primera vez (A, gatillo derecho o Menú en VR).
+
+**Mandos VR**
+
+| Control | Acción |
+| --- | --- |
+| Stick izquierdo | Pilotar |
+| Gatillo derecho / izquierdo | Acelerar / frenar |
+| A / B | Láser / arma secundaria |
+| X | Especial |
+| Y | Vista de cabina (otra pulsación para salir) |
+| Grip derecho | Alabeo |
+| Clic del stick izquierdo | Cambiar vista |
+| Clic del stick derecho | Modo de fuego |
+| Stick derecho arriba / abajo | Cambiar tu tamaño (escala del mundo) |
+| Menú | Pausa |
 
 ---
 
