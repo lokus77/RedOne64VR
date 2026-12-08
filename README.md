@@ -1,5 +1,7 @@
 # RedOne64VR
 
+![Star Wars: Rogue Squadron VR](screenshots/redone64vr.jpg)
+
 **Star Wars: Rogue Squadron** (N64) on PC for VR headsets, with Spanish text. A fork of [RogueSquadron64Recomp](https://github.com/MikeSemicolonD/RogueSquadron64Recomp) v1.0.2 by [MikeSemicolonD](https://github.com/MikeSemicolonD), who made the recompilation and its VR mode; everything below the line is the original README.
 
 **[Download](https://github.com/lokus77/RedOne64VR/releases/latest)** (Windows x64). You need your own ROM, USA v1.0.
