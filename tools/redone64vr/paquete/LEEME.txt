@@ -1,0 +1,35 @@
+﻿RedOne64VR v1.0.2
+=================
+Star Wars: Rogue Squadron (N64) recompilado para PC, para visores VR (OpenXR) y en castellano.
+Basado en RogueSquadron64Recomp v1.0.2, de MikeSemicolonD: https://github.com/MikeSemicolonD/RogueSquadron64Recomp
+
+Este paquete no incluye el juego. Necesitas tu propia ROM de N64, versión USA 1.0.
+
+1. Descomprime la carpeta donde quieras (no en Archivos de programa).
+2. Pon la ROM en la carpeta con el nombre rogue_squadron.z64, o elige el archivo cuando el juego lo pida.
+3. Con el visor conectado (Virtual Desktop, Quest Link, SteamVR...), abre "Jugar en VR.bat".
+   Sin visor, "Jugar en pantalla.bat".
+
+Mandos VR en vuelo
+  Stick izquierdo            dirigir la nave
+  Gatillo derecho            acelerar
+  Gatillo izquierdo          frenar
+  Grip derecho               alabeo
+  A / B / X                  láser / arma secundaria / especial
+  Y                          entrar y salir de la cabina
+  Clic del stick izquierdo   pasar por todas las cámaras
+  Clic del stick derecho     modo de disparo
+  Stick derecho              tamaño del jugador
+  Menú                       pausa
+
+Invertir el eje Y: OPCIONES > OPCIONES DE CONTROL > INVERTIR EJE Y. Solo afecta al vuelo, no a los menús ni al AT-ST.
+
+Texturas de PC (opcional)
+  Si tienes Rogue Squadron 3D para PC, abre "Texturas PC - PC textures.bat" y elige su carpeta. Crea aquí la
+  carpeta texturas_pc con las explosiones, siete edificios y los iconos del HUD en más resolución, y los .bat la
+  cargan solos. Para volver a las originales, borra texturas_pc.
+
+Suelo de la cabina del ala-X: es un mod que viene activado; se quita en la lista de mods.
+
+Código fuente (GPL-3.0): https://github.com/lokus77/RedOne64VR
+Proyecto de aficionados sin relación con Nintendo, Disney, Lucasfilm ni Factor 5.

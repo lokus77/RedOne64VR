@@ -1282,6 +1282,31 @@ extern "C" plume::RenderTexture* rs64_vr_acquire_screen(uint32_t* width, uint32_
     return acquire(g.screen, width, height);
 }
 
+// A quad layer is placed by the runtime, and on Virtual Desktop its text doubles while the head turns; the eye images don't.
+// ROGUESQ_VR_QUAD_SCREEN=1 sends the quad anyway.
+extern "C" int rs64_vr_screen_in_eyes(uint32_t* width, uint32_t* height, float meters[3])
+{
+
+    static const bool s_quad = env_on("ROGUESQ_VR_QUAD_SCREEN");
+
+    *width = kScreenWidth;
+    *height = kScreenHeight;
+    meters[0] = kScreenMeters * 0.5f;
+    meters[1] = meters[0] * float(kScreenHeight) / float(kScreenWidth);
+    meters[2] = kScreenDistance;
+
+    return (!s_quad && (g.hands[0].handle != XR_NULL_HANDLE)) ? 1 : 0;
+}
+
+// Eyes sent at poses of earlier or later headset frames double on Virtual Desktop while the head turns. ROGUESQ_VR_EYE_LAYER=1 sends them so anyway.
+extern "C" int rs64_vr_eyes_warped(void)
+{
+
+    static const bool s_layer = env_on("ROGUESQ_VR_EYE_LAYER");
+
+    return (!s_layer && (g.hands[0].handle != XR_NULL_HANDLE)) ? 1 : 0;
+}
+
 extern "C" int rs64_vr_has_screen(void)
 {
     return (g.screen.handle != XR_NULL_HANDLE) ? 1 : 0;
@@ -1643,7 +1668,7 @@ extern "C" int rs64_vr_hands_frame(rs64vr::EyeViews* views, rs64vr::Pose hands[2
 
     g.handViews = *views;
 
-    return (valid[0] || valid[1]) ? 1 : 0;
+    return 1;
 }
 
 extern "C" plume::RenderTexture* rs64_vr_acquire_hands(int eye, uint32_t* width, uint32_t* height)
@@ -1672,7 +1697,8 @@ static void release_acquired()
 }
 
 // Caller holds the queue mutex. A brightness under 1 dims the layer, or below half drops it (black) when the runtime has no color scale.
-static void end_with(XrCompositionLayerBaseHeader* layer)
+// wholeView: the controller layer holds the virtual screen or the 3D view too, so it goes out alone and, when nothing was drawn this frame, once more as it was.
+static void end_with(XrCompositionLayerBaseHeader* layer, bool wholeView = false)
 {
 
     XrCompositionLayerColorScaleBiasKHR scale{ XR_TYPE_COMPOSITION_LAYER_COLOR_SCALE_BIAS_KHR };
@@ -1699,7 +1725,7 @@ static void end_with(XrCompositionLayerBaseHeader* layer)
         layers[count++] = layer;
     }
 
-    if (g.handsDrawn) {
+    if (g.handsDrawn || (wholeView && g.hands[0].released && g.hands[1].released)) {
         for (int e = 0; e < 2; e++) {
             handViews[e].pose = to_xr(g.handViews.eye[e]);
             handViews[e].fov = { g.handViews.fov[e].left, g.handViews.fov[e].right, g.handViews.fov[e].up, g.handViews.fov[e].down };
@@ -1707,7 +1733,7 @@ static void end_with(XrCompositionLayerBaseHeader* layer)
             handViews[e].subImage.imageRect = { { 0, 0 }, { int32_t(g.hands[e].width), int32_t(g.hands[e].height) } };
         }
 
-        hands.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        hands.layerFlags = wholeView ? 0 : XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
         hands.space = g.space;
         hands.viewCount = 2;
         hands.views = handViews;
@@ -1739,6 +1765,15 @@ extern "C" void rs64_vr_end_frame_screen(void)
 
     release_acquired();
 
+    uint32_t width = 0;
+    uint32_t height = 0;
+    float meters[3] = {};
+
+    if (rs64_vr_screen_in_eyes(&width, &height, meters)) {
+        end_with(nullptr, true);
+        return;
+    }
+
     XrCompositionLayerQuad quad{ XR_TYPE_COMPOSITION_LAYER_QUAD };
     const bool show = g.screen.released;
 
@@ -1764,6 +1799,12 @@ extern "C" void rs64_vr_end_frame(const rs64vr::EyeViews* views)
     std::lock_guard<std::mutex> lock(*g.queueMutex);
 
     release_acquired();
+
+    // The controller layer's images already hold the eyes at this frame's poses.
+    if ((views != nullptr) && rs64_vr_eyes_warped()) {
+        end_with(nullptr, true);
+        return;
+    }
 
     // A layer shows each swapchain's last released image, so a repeated frame needs no new copy (OpenXR 10.4).
     XrCompositionLayerProjectionView projection[2] = { { XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW }, { XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW } };

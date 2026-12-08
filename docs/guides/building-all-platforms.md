@@ -199,6 +199,7 @@ The macOS zip holds one universal `RogueSquadron64Recomp.app` for both Mac archi
 | `stick_range` | `80` | N64 stick value at full deflection |
 | `pad_deadzone` | `0.15` | Gamepad stick deadzone (0-1) |
 | `throttle_cruise` | `0.5` | Throttle position for cruise speed (0-1) |
+| `flight_invert_y` | `false` | Reverse pitch while flying, on every device; menus are unaffected |
 | `trigger_resistance` | `0.25` | DualSense adaptive trigger strength (0-1); `0` turns it off |
 | `mouse` | | `sensitivity`, `smoothing`, `curve`, `invert_x`, `invert_y` |
 | `rumble` | | `enabled`, `strength`, `scale_hits_by_damage`, `sustain_death_spiral`, and per-effect on/off under `effects` |

@@ -1,0 +1,124 @@
+{
+ "language": 4,
+ "replace": {
+  "front": [
+   [
+    "EL TENIENTE KASAN MOOR HA FACILITADO",
+    "LA TENIENTE KASAN MOOR HA FACILITADO"
+   ],
+   [
+    "BARKESH",
+    "BARKHESH"
+   ],
+   [
+    "CORELIA",
+    "CORELLIA"
+   ],
+   [
+    "MOOR ESTA ORGANIZANDO",
+    "MOOR ESTÁ ORGANIZANDO"
+   ],
+   [
+    "CONTINUA POR",
+    "CONTINÚA POR"
+   ],
+   [
+    "DACK O WEDGE",
+    "DACK O WEDGE."
+   ],
+   [
+    "SE MATARÓN",
+    "SE MATARON"
+   ],
+   [
+    "ESTRELLA DE MUERTE",
+    "ESTRELLA DE LA MUERTE"
+   ],
+   [
+    "A CONSEGUIDO",
+    "HA CONSEGUIDO"
+   ],
+   [
+    "DE GRUPO ROGUE",
+    "DEL GRUPO ROGUE"
+   ],
+   [
+    "TIES DE LA ESTRELLA DE LA MUERTE TE PERSEGUIRÁN",
+    "TIES DE LA ESTRELLA DE LA MUERTE TE PERSEGUIRÁ"
+   ],
+   [
+    "ESCÁNERS",
+    "ESCÁNERES"
+   ],
+   [
+    "se encrudece",
+    "se recrudece"
+   ],
+   [
+    "Moor, As Imperial",
+    "Moor, as imperial"
+   ],
+   [
+    "Su éxito, podría",
+    "Su éxito podría"
+   ],
+   [
+    "\n\n{",
+    "\n\n*{"
+   ],
+   [
+    "",
+    "'"
+   ],
+   [
+    "",
+    "'"
+   ],
+   [
+    "del temido 128º Escuadrón de Interceptores",
+    "del temido Escuadrón 128 de Interceptores"
+   ]
+  ],
+  "game": [
+   [
+    "SI QUE TE DETECTEN",
+    "SIN QUE TE DETECTEN"
+   ],
+   [
+    "LOS TRANQUES",
+    "LOS TANQUES"
+   ],
+   [
+    "AT-PTS",
+    "AT-PT"
+   ]
+  ],
+  "voice": [
+   [
+    "(EMBARAZOSO, INTENTANDO NO MOSTRAR SU EMOCION) ",
+    ""
+   ],
+   [
+    " (NO ES SEGURO SI ESTO FUNCIONARA)",
+    ""
+   ],
+   [
+    "ñ",
+    "Ñ"
+   ],
+   [
+    "¡REPITO: ¡LOS",
+    "¡REPITO: LOS"
+   ]
+  ]
+ },
+ "crawl": {
+  "á": "0",
+  "é": "3",
+  "í": "(",
+  "ó": "4",
+  "ú": "5",
+  "ñ": "6",
+  "Ó": "9"
+ }
+}

@@ -1,3 +1,39 @@
+# RedOne64VR
+
+**Star Wars: Rogue Squadron** (N64) on PC for VR headsets, with Spanish text. A fork of [RogueSquadron64Recomp](https://github.com/MikeSemicolonD/RogueSquadron64Recomp) v1.0.2 by [MikeSemicolonD](https://github.com/MikeSemicolonD), who made the recompilation and its VR mode; everything below the line is the original README.
+
+**[Download](https://github.com/lokus77/RedOne64VR/releases/latest)** (Windows x64). You need your own ROM, USA v1.0.
+
+Changes from the original:
+
+- The Windows package is built with VR (OpenXR).
+- Fixed the double image when turning the head in VR, in menus and in missions.
+- Castilian Spanish: text, subtitles and menus, read from the player's own ROM.
+- Option in the menus to invert the Y axis in flight.
+- Optional higher-resolution PC textures (explosions, seven buildings, HUD icons), made from the player's own copy of the PC game.
+- Floor and back wall in the X-wing's cockpit.
+- VR controllers: Y enters and leaves the cockpit, the right grip rolls.
+
+How to build it: [tools/redone64vr](tools/redone64vr/README.md).
+
+---
+
+### En español
+
+**Star Wars: Rogue Squadron** (N64) en PC para visores VR y en castellano. Es un fork de [RogueSquadron64Recomp](https://github.com/MikeSemicolonD/RogueSquadron64Recomp) v1.0.2, de [MikeSemicolonD](https://github.com/MikeSemicolonD), autor de la recompilación y de su modo VR. **[Descarga](https://github.com/lokus77/RedOne64VR/releases/latest)** (Windows x64). Necesitas tu propia ROM, versión USA 1.0.
+
+Cambios respecto al original:
+
+- El paquete de Windows está compilado con VR (OpenXR).
+- Corregida la vista doble en VR al girar la cabeza, en los menús y en las misiones.
+- Castellano: textos, subtítulos y menús, leídos de la ROM del jugador.
+- Opción en los menús para invertir el eje Y en vuelo.
+- Texturas de PC opcionales en más resolución (explosiones, siete edificios e iconos del HUD), creadas desde la copia de PC del jugador.
+- Suelo y mamparo trasero en la cabina del ala-X.
+- Mandos VR: Y entra y sale de la cabina, y el grip derecho hace el alabeo.
+
+---
+
 <div align="center">
 
   [![Rogue Squadron 64 Recompiled icon](./favicon.ico)](https://mikesemicolond.github.io/RogueSquadron64Recomp/)

@@ -1,6 +1,9 @@
 {
   "schema": 2,
   "vrMode": true,
+  "vrScale": 8.34,
+  "vrScaleMenus": 4.34,
+  "vrScaleCutscenes": 1.94,
   "widescreen": true,
   "resolutionScale": "auto",
   "antialiasing": 2,

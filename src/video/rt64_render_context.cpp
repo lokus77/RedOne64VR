@@ -613,7 +613,9 @@ extern "C" plume::RenderTexture* rs64_vr_acquire_eye(int, uint32_t*, uint32_t*) 
 extern "C" void rs64_vr_end_frame(const rs64vr::EyeViews*) {}
 extern "C" plume::RenderTexture* rs64_vr_acquire_screen(uint32_t*, uint32_t*) { return nullptr; }
 extern "C" int rs64_vr_has_screen(void) { return 0; }
+extern "C" int rs64_vr_screen_in_eyes(uint32_t*, uint32_t*, float*) { return 0; }
 extern "C" void rs64_vr_end_frame_screen(void) {}
+extern "C" int rs64_vr_eyes_warped(void) { return 0; }
 extern "C" void rs64_vr_set_brightness(float) {}
 extern "C" int rs64_vr_hands_frame(rs64vr::EyeViews*, rs64vr::Pose*, int*) { return 0; }
 extern "C" plume::RenderTexture* rs64_vr_acquire_hands(int, uint32_t*, uint32_t*) { return nullptr; }

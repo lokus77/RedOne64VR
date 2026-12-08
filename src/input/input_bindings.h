@@ -141,6 +141,7 @@ struct Bindings {
     float mouse_curve       = 1.0f;   // response exponent on [0,1] deflection; >1 eases small movements
     bool  mouse_invert_x    = false;
     bool  mouse_invert_y    = false;
+    bool  flight_invert_y   = false;  // pitch reversed on every device while flying; menus keep theirs
     bool  keyboard_enabled  = true;   // report a controller and read the keyboard
     bool  joystick_enabled  = true;   // read connected raw joysticks
     float stick_range       = 80.0f;  // raw N64 stick value at full gamepad/joystick deflection (hardware ~80; the game saturates at 75/80)

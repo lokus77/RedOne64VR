@@ -13,7 +13,9 @@
     "long_tow_cable.nrm",
     "invincibility.nrm",
     "atst_crosshair.nrm",
-    "lang-ja"
+    "lang-ja",
+    "lang-es",
+    "suelo-ala-x"
   ],
   "android": [
     "touch-layout",
@@ -26,7 +28,9 @@
     "long_tow_cable.nrm",
     "invincibility.nrm",
     "atst_crosshair.nrm",
-    "lang-ja"
+    "lang-ja",
+    "lang-es",
+    "suelo-ala-x"
   ],
   "web": [
     "touch-layout",
@@ -34,6 +38,8 @@
     "display-settings",
     "controls-menu",
     "multiplayer-native",
-    "lang-ja"
+    "lang-ja",
+    "lang-es",
+    "suelo-ala-x"
   ]
 }

@@ -55,6 +55,8 @@ SPIRV-Cross                                  Apache 2.0              licenses/SP
   https://github.com/KhronosGroup/SPIRV-Cross    Copyright The Khronos Group Inc. and contributors
 Vulkan-Headers                               Apache 2.0 / MIT        licenses/Vulkan-Headers.txt
   https://github.com/KhronosGroup/Vulkan-Headers Copyright 2015-2023 The Khronos Group Inc.
+OpenXR-SDK loader                            Apache 2.0              licenses/OpenXR-SDK.txt
+  https://github.com/KhronosGroup/OpenXR-SDK     Copyright The Khronos Group Inc. and contributors
 volk                                         MIT                     licenses/volk.txt
   https://github.com/zeux/volk               Copyright (c) 2018-2025 Arseny Kapoulkine
 Vulkan Memory Allocator                      MIT                     licenses/VulkanMemoryAllocator.txt

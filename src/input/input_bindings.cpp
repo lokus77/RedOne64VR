@@ -397,6 +397,8 @@ Bindings default_bindings()
     add(Target::Start,  vb(VrMenu));
     add(Target::LTrig,  vb(VrStickClickL));
     add(Target::CDown,  vb(VrStickClickR));
+    add(Target::RTrig,  vb(VrGripR));
+    add(Target::DpadUp, vb(VrY));
     add(Target::Z,      vb(VrTriggerL));
     add(Target::A,      vb(VrTriggerR));
     add(Target::StickRight, vax(0, +1));
@@ -1189,6 +1191,7 @@ void top_fields(B& b, F&& f)
     f("stick_range", b.stick_range);
     f("pad_deadzone", b.pad_deadzone);
     f("throttle_cruise", b.throttle_cruise);
+    f("flight_invert_y", b.flight_invert_y);
     f("trigger_resistance", b.trigger_resistance);
 }
 

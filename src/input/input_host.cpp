@@ -97,6 +97,28 @@ static std::atomic<uint32_t> g_vr_buttons{0};
 static std::atomic<float> g_vr_x{0.0f};
 static std::atomic<float> g_vr_y{0.0f};
 
+// VR has one button for the views' D-pad (Y, COCKPIT VIEW): pressed in the cockpit it goes back to the standard view (D-pad down).
+static uint16_t vr_cockpit_toggle(uint16_t btn, bool flying)
+{
+
+    static bool s_held = false;
+    static bool s_leave = false;
+    const bool held = (btn & N64_U_JPAD) != 0;
+
+    // Decided when the button goes down and kept until it comes up: the view changes while it is held.
+    if (held && !s_held)
+    {
+        const uint8_t* rd = (const uint8_t*)g_recomp_rdram_for_wp_raw;
+        const uint32_t view = rd ? rs64::mips::rw(rd, 0x80138D1Cu) : 0u;
+
+        s_leave = flying && view && rs64::mips::rh(rd, view + 4) == 3;
+    }
+
+    s_held = held;
+
+    return (held && s_leave) ? (uint16_t)((btn & ~N64_U_JPAD) | N64_D_JPAD) : btn;
+}
+
 static void poll_vr_state()
 {
 
@@ -1662,6 +1684,7 @@ static bool get_n64_input_live(int controller_num, uint16_t* buttons, float* x, 
     if (input_claim().on) apply_input_claim(st);
 
     active = rs64::input::resolve(g_bindings, st, &btn, x, y);
+    const bool invert_y = g_bindings.flight_invert_y;
     g_throttle.store(rs64::input::throttle_position(g_bindings, st));
     bind_lk.unlock();
 
@@ -1669,6 +1692,11 @@ static bool get_n64_input_live(int controller_num, uint16_t* buttons, float* x, 
     const rs64::touch::Context menu_ctx = touch_context();
 
     if (mouse_menu_context(menu_ctx)) btn = rs64::input::menu_buttons(btn, rs64::input::menu_fixed_mask(st, menu_ctx == rs64::touch::Context::PauseMenu));
+
+    // Flying only: menus, the pause menu and the AT-ST (its stick y walks) keep theirs, and so does looking around with C-Up held.
+    if (invert_y && menu_ctx == rs64::touch::Context::Flight && !rs64::host::flag("atst_active") && !(btn & N64_U_CBUTTONS)) *y = -*y;
+
+    if (st.vr) btn = vr_cockpit_toggle(btn, menu_ctx == rs64::touch::Context::Flight && !rs64::host::flag("atst_active"));
 
     // The layout's THRUST (+0x18) and BRAKES1 (+0x12) masks (D_8010BE18) walk forward / back; BRAKES1 is dropped since the walker would stop to aim the head with the stick.
     if (atst && g_recomp_rdram_for_wp_raw)

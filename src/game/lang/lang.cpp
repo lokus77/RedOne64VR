@@ -1,4 +1,5 @@
 #include "game/lang/lang.h"
+#include "game/mod_content/asset_overrides.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -237,6 +238,13 @@ void load_all()
 
             if (!lang) continue;
 
+            if (const std::string cartridge = mod_text(d.mod_id, "lang/cartridge.json"); !cartridge.empty())
+            {
+                lang->cartridge = nlohmann::json::parse(cartridge, nullptr, false);
+
+                if (!lang->cartridge.is_object()) fprintf(stderr, "[lang] %s: cartridge.json is not a JSON object\n", d.mod_id.c_str());
+            }
+
             load_glyph_packs(d.mod_id, *lang);
 
             fprintf(stderr, "[lang] %s: %s (%zu front, %zu game, %zu voice, %zu glyph packs)\n", d.mod_id.c_str(), lang->code.c_str(), lang->front.size(),
@@ -255,6 +263,22 @@ void load_all()
             s_languages.push_back(std::move(*lang));
         }
     });
+}
+
+void load_cartridge_text()
+{
+
+    load_all();
+
+    for (Language& lang : s_languages)
+    {
+        if (!lang.cartridge.is_object()) continue;
+
+        for (const char* bank : { "front", "game", "voice" })
+            add_cartridge_text(lang, bank, lang.cartridge, rs64::assets::rom_asset(std::string(bank) + "_TXT"));
+
+        fprintf(stderr, "[lang] %s: with the cartridge's text %zu front, %zu game, %zu voice\n", lang.code.c_str(), lang.front.size(), lang.game.size(), lang.voice.size());
+    }
 }
 
 const Language* find(const std::string& code)

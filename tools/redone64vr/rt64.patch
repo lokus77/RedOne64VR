@@ -1,0 +1,923 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2fb4884..1850bd3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -693,6 +693,9 @@ build_pixel_shader(  rt64 "src/shaders/RS64TerrainPS.hlsl" "src/shaders/RS64Terr
+ build_vertex_shader( rt64 "src/shaders/RS64VrHandsVS.hlsl")
+ build_vertex_shader( rt64 "src/shaders/RS64VrHandsVS.hlsl" "src/shaders/RS64VrHandsMeshVS.hlsl" "-D RS64_HAND_MESH")
+ build_pixel_shader(  rt64 "src/shaders/RS64VrHandsPS.hlsl")
++build_vertex_shader( rt64 "src/shaders/RS64VrScreenVS.hlsl")
++build_pixel_shader(  rt64 "src/shaders/RS64VrScreenPS.hlsl")
++build_pixel_shader(  rt64 "src/shaders/RS64VrWarpPS.hlsl")
+ if (NOT APPLE)
+     build_pixel_shader_rq(rt64 "src/shaders/RS64ShadowsPS.hlsl")
+     build_pixel_shader_rq(rt64 "src/shaders/RS64LightsPS.hlsl" "src/shaders/RS64LightsShadowedPS.hlsl" "-D RS64_LIGHT_SHADOWS")
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+index ee90bd3..e6e26b7 100644
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -153,6 +153,27 @@ namespace RT64 {
+     static rs64vr::EyeViews rs64VrLastViews;
+     // The last fresh frame went to the virtual screen, so a repeat shows the screen again.
+     static bool rs64VrLastScreen = false;
++    // The virtual screen's last image, drawn again at each headset frame's eye poses, and the brightness of this frame.
++    static RenderTexture *rs64VrScreenImage = nullptr;
++    static float rs64VrBrightness = 1.0f;
++
++    // The 3D view last shown: the present thread's own copy of both eyes and their scene depth, as the workload reuses its targets once they are presented.
++    struct RS64VrKeptEye {
++        std::unique_ptr<RenderTexture> color;
++        std::unique_ptr<RenderTexture> depth;
++        uint32_t width = 0;
++        uint32_t height = 0;
++        uint32_t depthWidth = 0;
++        uint32_t depthHeight = 0;
++        bool depthValid = false;
++        float zColumn[4] = {};
++        float wColumn[4] = {};
++        float depthScale = 0.0f;
++        float depthOffset = 0.0f;
++    };
++
++    static RS64VrKeptEye rs64VrKept[2];
++    static float rs64VrKeptUnitsPerMeter = 0.0f;
+ 
+     // Fade through black when the headset changes between the virtual screen and the 3D view: the old image dims out, then the new one comes up.
+     static constexpr std::chrono::milliseconds kVrFadeHalf(150);
+@@ -186,6 +207,7 @@ namespace RT64 {
+             }
+         }
+ 
++        rs64VrBrightness = brightness;
+         rs64_vr_set_brightness(brightness);
+         return holdOld;
+     }
+@@ -278,28 +300,30 @@ namespace RT64 {
+         return p;
+     }
+ 
+-    // VR: both controllers into the controller layer's images at this headset frame's eye poses; the frame then ends with that layer on top.
+-    static void rs64VrDrawHands(RenderDevice *device, RenderWorker *worker, const ShaderLibrary *shaderLibrary, SharedQueueResources *shared) {
+-        constexpr uint32_t kHandVertices = 3 * 24 * 13 * 6;
++    // The controller pass goes to OpenXR's queue (the present worker's) on a list of its own and is not waited for: the CPU waited behind every GPU job queued
++    // ahead of it, 5 ms of each headset frame. Its fence is waited on before what it read is replaced.
++    static std::unique_ptr<RenderCommandList> rs64VrHandsList;
++    static std::unique_ptr<RenderCommandFence> rs64VrHandsFence;
++    static bool rs64VrHandsInFlight = false;
+ 
+-        // The pass goes to OpenXR's queue (the present worker's) on a list of its own and is not waited for: the CPU waited behind every GPU job queued
+-        // ahead of it, 5 ms of each headset frame. The last pass's fence is waited on here instead, before its list and the depth slot it read are reused.
+-        static std::unique_ptr<RenderCommandList> handsList;
+-        static std::unique_ptr<RenderCommandFence> handsFence;
+-        static bool handsInFlight = false;
+-        if (handsList == nullptr) {
+-            handsList = worker->commandQueue->createCommandList();
+-            handsFence = device->createCommandFence();
++    static void rs64VrWaitHands(RenderWorker *worker) {
++        if (rs64VrHandsInFlight) {
++            worker->commandQueue->waitForCommandFence(rs64VrHandsFence.get());
++            rs64VrHandsInFlight = false;
+         }
++    }
+ 
+-        if (handsInFlight) {
+-            worker->commandQueue->waitForCommandFence(handsFence.get());
+-            handsInFlight = false;
+-
+-            const std::lock_guard<std::mutex> lock(shared->vrDepthMutex);
+-            shared->vrDepthReading = -1;
++    // VR: this headset frame's view at its own eye poses: the virtual screen or the last 3D view moved to them, and both controllers on top. The frame then
++    // ends with that image alone, or with the controllers over the eyes' own layer when the 3D view is not moved.
++    static void rs64VrDrawHands(RenderDevice *device, RenderWorker *worker, const ShaderLibrary *shaderLibrary, bool showScreen) {
++        constexpr uint32_t kHandVertices = 3 * 24 * 13 * 6;
++        if (rs64VrHandsList == nullptr) {
++            rs64VrHandsList = worker->commandQueue->createCommandList();
++            rs64VrHandsFence = device->createCommandFence();
+         }
+ 
++        rs64VrWaitHands(worker);
++
+         rs64vr::EyeViews views;
+         rs64vr::Pose hands[2] = {};
+         int valid[2] = {};
+@@ -307,6 +331,15 @@ namespace RT64 {
+             return;
+         }
+ 
++        uint32_t screenWidth = 0;
++        uint32_t screenHeight = 0;
++        float screenMeters[3] = {};
++        const bool drawScreen = showScreen && (rs64VrScreenImage != nullptr) && rs64_vr_screen_in_eyes(&screenWidth, &screenHeight, screenMeters);
++        const bool drawEyes = !showScreen && rs64VrLastViews.valid && (rs64VrKept[0].color != nullptr) && (rs64VrKept[1].color != nullptr) && rs64_vr_eyes_warped();
++        if (!drawScreen && !drawEyes && !valid[0] && !valid[1]) {
++            return;
++        }
++
+         RenderTexture *images[2] = {};
+         uint32_t width = 0;
+         uint32_t height = 0;
+@@ -344,7 +377,7 @@ namespace RT64 {
+             depthHeight = height;
+         }
+ 
+-        // Each eye's scene depth from the last frame the workload published hides the controllers behind what the game drew; the flat screen has none.
++        // Each eye's scene depth of the view shown hides the controllers behind what the game drew; the flat screen has none.
+         static std::unique_ptr<RS64VrHandsDescriptorSet> depthSets[2];
+         static std::unique_ptr<RenderBuffer> depthBuffers[2];
+         static std::unique_ptr<RenderTexture> noDepth;
+@@ -357,39 +390,75 @@ namespace RT64 {
+             }
+         }
+ 
+-        std::unique_lock<std::mutex> depthLock(shared->vrDepthMutex);
+-        const int slotIndex = rs64VrLastScreen ? -1 : shared->vrDepthPublished;
+-        shared->vrDepthReading = slotIndex;
+-        depthLock.unlock();
+-
+-        const RS64VrDepthSlot *depthSlot = ((slotIndex >= 0) && shared->vrDepth[slotIndex].views.valid) ? &shared->vrDepth[slotIndex] : nullptr;
++        static std::unique_ptr<RS64VrWarpDescriptorSet> warpSets[2];
++        static std::unique_ptr<RenderBuffer> warpBuffers[2];
+         for (int e = 0; e < 2; e++) {
+             interop::RS64VrHandsDepthCB dcb = {};
+-            const RS64VrDepthEye *eyeDepth = ((depthSlot != nullptr) && depthSlot->eyes[e].valid) ? &depthSlot->eyes[e] : nullptr;
+-            if (eyeDepth != nullptr) {
+-                const RS64VrMat view = rs64VrPoseMatrix(depthSlot->views.eye[e], true);
+-                const rs64vr::Fov &fov = depthSlot->views.fov[e];
++            const RS64VrKeptEye &kept = rs64VrKept[e];
++            const bool haveDepth = !showScreen && rs64VrLastViews.valid && kept.depthValid;
++            RenderTexture *sceneDepth = haveDepth ? kept.depth.get() : noDepth.get();
++            const RS64VrMat view = rs64VrPoseMatrix(rs64VrLastViews.eye[e], true);
++            const rs64vr::Fov &fov = rs64VrLastViews.fov[e];
++            if (haveDepth) {
+                 for (int r = 0; r < 3; r++) {
+                     dcb.eyeFromStage[r] = { view.m[r][0], view.m[r][1], view.m[r][2], view.m[r][3] };
+                 }
+ 
+                 dcb.tanFov = { std::tan(fov.left), std::tan(fov.right), std::tan(fov.up), std::tan(fov.down) };
+-                dcb.zColumn = { eyeDepth->zColumn[0], eyeDepth->zColumn[1], eyeDepth->zColumn[2], eyeDepth->zColumn[3] };
+-                dcb.wColumn = { eyeDepth->wColumn[0], eyeDepth->wColumn[1], eyeDepth->wColumn[2], eyeDepth->wColumn[3] };
+-                dcb.params = { depthSlot->unitsPerMeter, eyeDepth->depthScale, eyeDepth->depthOffset, 1.0f };
+-                dcb.size = { float(eyeDepth->width), float(eyeDepth->height), 0.0f, 0.0f };
+-                depthSets[e]->setTexture(depthSets[e]->gSceneDepth, eyeDepth->texture.get(), RenderTextureLayout::SHADER_READ);
+-            }
+-            else {
+-                depthSets[e]->setTexture(depthSets[e]->gSceneDepth, noDepth.get(), RenderTextureLayout::SHADER_READ);
++                dcb.zColumn = { kept.zColumn[0], kept.zColumn[1], kept.zColumn[2], kept.zColumn[3] };
++                dcb.wColumn = { kept.wColumn[0], kept.wColumn[1], kept.wColumn[2], kept.wColumn[3] };
++                dcb.params = { rs64VrKeptUnitsPerMeter, kept.depthScale, kept.depthOffset, 1.0f };
++                dcb.size = { float(kept.depthWidth), float(kept.depthHeight), 0.0f, 0.0f };
+             }
+ 
++            depthSets[e]->setTexture(depthSets[e]->gSceneDepth, sceneDepth, RenderTextureLayout::SHADER_READ);
+             std::memcpy(depthBuffers[e]->map(), &dcb, sizeof(dcb));
+             depthBuffers[e]->unmap();
++            if (!drawEyes) {
++                continue;
++            }
++
++            if (warpSets[e] == nullptr) {
++                warpSets[e] = std::make_unique<RS64VrWarpDescriptorSet>(shaderLibrary->samplerLibrary.linear.clampClamp.get(), device);
++                warpBuffers[e] = device->createBuffer(RenderBufferDesc::UploadBuffer(sizeof(interop::RS64VrWarpCB), RenderBufferFlag::CONSTANT));
++                warpSets[e]->setBuffer(warpSets[e]->gWarp, warpBuffers[e].get(), sizeof(interop::RS64VrWarpCB));
++            }
++
++            interop::RS64VrWarpCB wcb = {};
++            const RS64VrMat move = rs64VrMul(view, rs64VrPoseMatrix(views.eye[e], false));
++            const rs64vr::Fov &shown = views.fov[e];
++            for (int r = 0; r < 3; r++) {
++                wcb.sourceFromTarget[r] = { move.m[r][0], move.m[r][1], move.m[r][2], move.m[r][3] };
++            }
++
++            wcb.targetTan = { std::tan(shown.left), std::tan(shown.right), std::tan(shown.up), std::tan(shown.down) };
++            wcb.sourceTan = { std::tan(fov.left), std::tan(fov.right), std::tan(fov.up), std::tan(fov.down) };
++            wcb.zColumn = dcb.zColumn;
++            wcb.wColumn = dcb.wColumn;
++            wcb.params = dcb.params;
++            wcb.size = { float(kept.width), float(kept.height), float(kept.depthWidth), float(kept.depthHeight) };
++            wcb.extra = { rs64VrBrightness, 0.0f, 0.0f, 0.0f };
++            std::memcpy(warpBuffers[e]->map(), &wcb, sizeof(wcb));
++            warpBuffers[e]->unmap();
++            warpSets[e]->setTexture(warpSets[e]->gSceneDepth, sceneDepth, RenderTextureLayout::SHADER_READ);
++            warpSets[e]->setTexture(warpSets[e]->gInput, kept.color.get(), RenderTextureLayout::SHADER_READ);
++        }
++
++        static std::unique_ptr<VideoInterfaceDescriptorSet> screenSet;
++        if (drawScreen) {
++            if (screenSet == nullptr) {
++                screenSet = std::make_unique<VideoInterfaceDescriptorSet>(shaderLibrary->samplerLibrary.linear.clampClamp.get(), device);
++            }
++
++            screenSet->setTexture(screenSet->gInput, rs64VrScreenImage, RenderTextureLayout::SHADER_READ);
+         }
+ 
+-        RenderCommandList *commandList = handsList.get();
++        RenderCommandList *commandList = rs64VrHandsList.get();
+         commandList->begin();
++        if (drawScreen) {
++            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(rs64VrScreenImage, RenderTextureLayout::SHADER_READ));
++        }
++
+         commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(noDepth.get(), RenderTextureLayout::SHADER_READ));
+         for (int e = 0; e < 2; e++) {
+             std::unique_ptr<RenderFramebuffer> &framebuffer = framebuffers[images[e]];
+@@ -401,12 +470,35 @@ namespace RT64 {
+             commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(images[e], RenderTextureLayout::COLOR_WRITE));
+             commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(depth.get(), RenderTextureLayout::DEPTH_WRITE));
+             commandList->setFramebuffer(framebuffer.get());
+-            commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, 0.0f));
++            commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, (drawScreen || drawEyes) ? 1.0f : 0.0f));
+             commandList->clearDepth();
+             commandList->setViewports(RenderViewport(0.0f, 0.0f, float(width), float(height)));
+             commandList->setScissors(RenderRect(0, 0, int32_t(width), int32_t(height)));
+ 
+             const RS64VrMat viewProj = rs64VrMul(rs64VrProjection(views.fov[e]), rs64VrPoseMatrix(views.eye[e], true));
++            if (drawScreen) {
++                interop::RS64VrHandsCB cb = {};
++                for (int r = 0; r < 4; r++) {
++                    cb.clip[r] = { viewProj.m[r][0], viewProj.m[r][1], viewProj.m[r][2], viewProj.m[r][3] };
++                }
++
++                cb.rotation[0] = { screenMeters[0], screenMeters[1], screenMeters[2], 0.0f };
++                cb.color = { rs64VrBrightness, 0.0f, 0.0f, 0.0f };
++                commandList->setPipeline(shaderLibrary->rs64VrScreen.pipeline.get());
++                commandList->setGraphicsPipelineLayout(shaderLibrary->rs64VrScreen.pipelineLayout.get());
++                commandList->setGraphicsDescriptorSet(screenSet->get(), 0);
++                commandList->setGraphicsPushConstants(0, &cb);
++                commandList->drawInstanced(6, 1, 0, 0);
++            }
++
++            if (drawEyes) {
++                commandList->setPipeline(shaderLibrary->rs64VrWarp.pipeline.get());
++                commandList->setGraphicsPipelineLayout(shaderLibrary->rs64VrWarp.pipelineLayout.get());
++                commandList->setGraphicsDescriptorSet(warpSets[e]->get(), 0);
++                commandList->setVertexBuffers(0, nullptr, 0, nullptr);
++                commandList->drawInstanced(3, 1, 0, 0);
++            }
++
+             for (int h = 0; h < 2; h++) {
+                 if (!valid[h]) {
+                     continue;
+@@ -445,8 +537,8 @@ namespace RT64 {
+         }
+ 
+         commandList->end();
+-        worker->commandQueue->executeCommandLists(commandList, handsFence.get());
+-        handsInFlight = true;
++        worker->commandQueue->executeCommandLists(commandList, rs64VrHandsFence.get());
++        rs64VrHandsInFlight = true;
+     }
+ 
+     // VR: a headset frame begun (xrWaitFrame + xrBeginFrame) and not yet ended, so the next fresh frame can go into it. kVrNone = none begun.
+@@ -491,7 +583,7 @@ namespace RT64 {
+ 
+     // VR: ends the pending headset frame with the last eyes or screen again, when no fresh frame came in time (loads, holds, a late render);
+     // without frames the runtime shows its loading screen.
+-    static void rs64VrRepeatPending(RenderDevice *device, RenderWorker *worker, const ShaderLibrary *shaderLibrary, SharedQueueResources *shared) {
++    static void rs64VrRepeatPending(RenderDevice *device, RenderWorker *worker, const ShaderLibrary *shaderLibrary) {
+         const int render = rs64VrPending;
+         rs64VrPending = kVrNone;
+         if (render == kVrNone) {
+@@ -500,7 +592,7 @@ namespace RT64 {
+ 
+         rs64VrFade(false, false);
+         if (render == 1) {
+-            rs64VrDrawHands(device, worker, shaderLibrary, shared);
++            rs64VrDrawHands(device, worker, shaderLibrary, rs64VrLastScreen);
+         }
+ 
+         const Timestamp handsEnd = Timer::current();
+@@ -520,18 +612,29 @@ namespace RT64 {
+         rs64VrLogStats();
+     }
+ 
+-    // VR: raw copies of both eye targets into the headset's swapchain images, then the frame ends with the poses they were rendered at.
+-    // The targets hold display-encoded RGBA8 and the images are sRGB, so the bytes go across unchanged.
+-    static bool rs64SubmitEyes(RenderWorker *worker, const ShaderLibrary *shaderLibrary, RenderTarget *left, RenderTarget *right, const rs64vr::EyeViews &views) {
++    // VR: raw copies of both eye targets and their scene depth into the present thread's own (the 3D view the next headset frames show), or of the colors into
++    // the headset's swapchain images when the 3D view is not moved to each frame's pose. The targets hold display-encoded RGBA8 and the images are sRGB, so the
++    // bytes go across unchanged.
++    static bool rs64KeepEyes(RenderWorker *worker, const ShaderLibrary *shaderLibrary, RenderTarget *left, RenderTarget *right, const rs64vr::EyeViews &views, const RS64VrDepthSlot *depthSlot) {
++        RenderDevice *device = worker->device;
+         RenderTarget *targets[2] = { left, right };
+         RenderTexture *images[2] = {};
+         uint32_t width = 0;
+         uint32_t height = 0;
+-        for (int e = 0; e < 2; e++) {
++        const bool warped = (rs64_vr_eyes_warped() != 0);
++        for (int e = 0; !warped && (e < 2); e++) {
+             images[e] = rs64_vr_acquire_eye(e, &width, &height);
+         }
+ 
+-        if ((images[0] == nullptr) || (images[1] == nullptr)) {
++        // A target keeps its size when a smaller view follows a larger one (the virtual screen's), so only the eye's part of it, at the top left, is the image.
++        uint32_t eyeWidth = 0;
++        uint32_t eyeHeight = 0;
++        rs64_vr_eye_size(&eyeWidth, &eyeHeight);
++        if ((eyeWidth == 0) || (eyeHeight == 0)) {
++            return false;
++        }
++
++        if (!warped && ((images[0] == nullptr) || (images[1] == nullptr))) {
+             return false;
+         }
+ 
+@@ -539,7 +642,7 @@ namespace RT64 {
+         const uint32_t sizeKey = (left->width << 16) ^ left->height;
+         if (rs64vr::logEnabled() && (sizeKey != s_loggedSize)) {
+             s_loggedSize = sizeKey;
+-            fprintf(stderr, "[vr] eye target %ux%u (right %ux%u), swapchain %ux%u\n", left->width, left->height, right->width, right->height, width, height);
++            fprintf(stderr, "[vr] eye target %ux%u (right %ux%u), %s\n", left->width, left->height, right->width, right->height, warped ? "moved to each frame's pose" : "own layer");
+         }
+ 
+         RenderCommandList *commandList = worker->commandList.get();
+@@ -547,18 +650,59 @@ namespace RT64 {
+         for (int e = 0; e < 2; e++) {
+             targets[e]->resolveTarget(worker, shaderLibrary);
+             RenderTexture *source = targets[e]->getResolvedTexture();
++            RS64VrKeptEye &kept = rs64VrKept[e];
++            if (warped) {
++                if ((kept.color == nullptr) || (kept.width != eyeWidth) || (kept.height != eyeHeight)) {
++                    rs64VrWaitHands(worker);
++                    kept.width = eyeWidth;
++                    kept.height = eyeHeight;
++                    kept.color = device->createTexture(RenderTextureDesc::ColorTarget(kept.width, kept.height, RenderFormat::R8G8B8A8_UNORM));
++                    kept.color->setName("VR Shown Eye");
++                }
++
++                images[e] = kept.color.get();
++                width = kept.width;
++                height = kept.height;
++            }
++
+             const RenderBox box(0, 0, int32_t(std::min(targets[e]->width, width)), int32_t(std::min(targets[e]->height, height)));
+             commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(source, RenderTextureLayout::COPY_SOURCE));
+             commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(images[e], RenderTextureLayout::COPY_DEST));
+             commandList->copyTextureRegion(RenderTextureCopyLocation::Subresource(images[e]), RenderTextureCopyLocation::Subresource(source), 0, 0, 0, &box);
+             commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(source, RenderTextureLayout::SHADER_READ));
+-            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(images[e], RenderTextureLayout::COLOR_WRITE));
++            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(images[e], warped ? RenderTextureLayout::SHADER_READ : RenderTextureLayout::COLOR_WRITE));
++
++            const RS64VrDepthEye *depth = ((depthSlot != nullptr) && depthSlot->eyes[e].valid) ? &depthSlot->eyes[e] : nullptr;
++            kept.depthValid = (depth != nullptr);
++            if (depth == nullptr) {
++                continue;
++            }
++
++            if ((kept.depth == nullptr) || (kept.depthWidth != eyeWidth) || (kept.depthHeight != eyeHeight)) {
++                rs64VrWaitHands(worker);
++                kept.depthWidth = eyeWidth;
++                kept.depthHeight = eyeHeight;
++                kept.depth = device->createTexture(RenderTextureDesc::ColorTarget(kept.depthWidth, kept.depthHeight, RenderFormat::R32_FLOAT));
++                kept.depth->setName("VR Shown Eye Depth");
++            }
++
++            const RenderBox depthBox(0, 0, int32_t(std::min(depth->width, eyeWidth)), int32_t(std::min(depth->height, eyeHeight)));
++            commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(depth->texture.get(), RenderTextureLayout::COPY_SOURCE));
++            commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(kept.depth.get(), RenderTextureLayout::COPY_DEST));
++            commandList->copyTextureRegion(RenderTextureCopyLocation::Subresource(kept.depth.get()), RenderTextureCopyLocation::Subresource(depth->texture.get()), 0, 0, 0, &depthBox);
++            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(depth->texture.get(), RenderTextureLayout::SHADER_READ));
++            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(kept.depth.get(), RenderTextureLayout::SHADER_READ));
++            std::copy(std::begin(depth->zColumn), std::end(depth->zColumn), kept.zColumn);
++            std::copy(std::begin(depth->wColumn), std::end(depth->wColumn), kept.wColumn);
++            kept.depthScale = depth->depthScale;
++            kept.depthOffset = depth->depthOffset;
++            rs64VrKeptUnitsPerMeter = depthSlot->unitsPerMeter;
+         }
+ 
+         commandList->end();
+         worker->execute();
+         worker->wait();
+-        rs64_vr_end_frame(&views);
++        rs64VrLastViews = views;
+         return true;
+     }
+ 
+@@ -722,11 +866,13 @@ namespace RT64 {
+         presentThread = new std::thread(&PresentQueue::threadLoop, this);
+     }
+ 
+-    bool PresentQueue::rs64SubmitScreen(RenderTarget *colorTarget, const VI &vi, UserConfiguration::Filtering filtering, bool removeBlackBorders) {
++    bool PresentQueue::rs64RenderScreen(RenderTarget *colorTarget, const VI &vi, UserConfiguration::Filtering filtering, bool removeBlackBorders) {
+         uint32_t width = 0;
+         uint32_t height = 0;
+-        RenderTexture *image = rs64_vr_acquire_screen(&width, &height);
+-        if (image == nullptr) {
++        float meters[3] = {};
++        const bool inEyes = (rs64_vr_screen_in_eyes(&width, &height, meters) != 0);
++        RenderTexture *image = inEyes ? nullptr : rs64_vr_acquire_screen(&width, &height);
++        if (!inEyes && (image == nullptr)) {
+             return false;
+         }
+ 
+@@ -778,15 +924,18 @@ namespace RT64 {
+         viRenderer->render(params);
+ 
+         // Display-encoded BGRA8 into the B8G8R8A8 sRGB image, bytes unchanged, as the eyes do.
+-        const RenderBox box(0, 0, int32_t(width), int32_t(height));
+-        commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(vrScreenTexture.get(), RenderTextureLayout::COPY_SOURCE));
+-        commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(image, RenderTextureLayout::COPY_DEST));
+-        commandList->copyTextureRegion(RenderTextureCopyLocation::Subresource(image), RenderTextureCopyLocation::Subresource(vrScreenTexture.get()), 0, 0, 0, &box);
+-        commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(image, RenderTextureLayout::COLOR_WRITE));
++        if (!inEyes) {
++            const RenderBox box(0, 0, int32_t(width), int32_t(height));
++            commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(vrScreenTexture.get(), RenderTextureLayout::COPY_SOURCE));
++            commandList->barriers(RenderBarrierStage::COPY, RenderTextureBarrier(image, RenderTextureLayout::COPY_DEST));
++            commandList->copyTextureRegion(RenderTextureCopyLocation::Subresource(image), RenderTextureCopyLocation::Subresource(vrScreenTexture.get()), 0, 0, 0, &box);
++            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(image, RenderTextureLayout::COLOR_WRITE));
++        }
++
+         commandList->end();
+         ext.presentGraphicsWorker->execute();
+         ext.presentGraphicsWorker->wait();
+-        rs64_vr_end_frame_screen();
++        rs64VrScreenImage = vrScreenTexture.get();
+         return true;
+     }
+ 
+@@ -919,11 +1068,6 @@ namespace RT64 {
+         const Timestamp waitStart = rs64VrPendingWaitStart;
+         const Timestamp waitEnd = rs64VrPendingWaitEnd;
+         rs64VrPending = kVrNone;
+-        if (vrRender == 1) {
+-            rs64VrDrawHands(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary, ext.sharedResources);
+-        }
+-
+-        const Timestamp handsEnd = Timer::current();
+ 
+         std::vector<std::unique_ptr<RenderTarget>> &vrRight = ext.sharedResources->vrRightTargets;
+         std::vector<rs64vr::EyeViews> &vrViews = ext.sharedResources->vrTargetViews;
+@@ -931,16 +1075,26 @@ namespace RT64 {
+         const bool haveEyes = frameCounters.vr && (colorTarget != nullptr) && (uint32_t(frame) < vrRight.size()) && (uint32_t(frame) < vrViews.size()) && vrViews[frame].valid;
+         const bool vrFresh = (vrRender == 1) && (colorTarget != nullptr) && (frameCounters.vrScreen || haveEyes);
+         const bool vrHoldOld = rs64VrFade(vrFresh, frameCounters.vrScreen);
++        // A new screen image is drawn before the controllers, which go over it in the same pass.
++        const bool freshScreen = vrFresh && !vrHoldOld && frameCounters.vrScreen && rs64RenderScreen(colorTarget, present.screenVI, filtering, removeBlackBorders);
++        const RS64VrDepthSlot *depthSlot = (uint32_t(frame) < SharedQueueResources::kVrDepthSlots) ? &ext.sharedResources->vrDepth[frame] : nullptr;
++        const bool freshEyes = vrFresh && !vrHoldOld && !frameCounters.vrScreen && rs64KeepEyes(ext.presentGraphicsWorker, ext.shaderLibrary, colorTarget, vrRight[frame].get(), vrViews[frame], depthSlot);
++        if (vrRender == 1) {
++            rs64VrDrawHands(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary, freshScreen || (rs64VrLastScreen && !freshEyes));
++        }
++
++        const Timestamp handsEnd = Timer::current();
+         if ((vrRender == 1) && vrHoldOld) {
+             rs64VrRepeat();
+             vs.fadeHeld++;
+         }
+-        else if ((vrRender == 1) && frameCounters.vrScreen && (colorTarget != nullptr) && rs64SubmitScreen(colorTarget, present.screenVI, filtering, removeBlackBorders)) {
++        else if (freshScreen) {
++            rs64_vr_end_frame_screen();
+             rs64VrLastScreen = true;
+             vs.screen++;
+         }
+-        else if ((vrRender == 1) && !frameCounters.vrScreen && haveEyes && rs64SubmitEyes(ext.presentGraphicsWorker, ext.shaderLibrary, colorTarget, vrRight[frame].get(), vrViews[frame])) {
+-            rs64VrLastViews = vrViews[frame];
++        else if (freshEyes) {
++            rs64_vr_end_frame(&rs64VrLastViews);
+             rs64VrLastScreen = false;
+             vs.fresh++;
+         }
+@@ -1175,7 +1329,7 @@ namespace RT64 {
+                     }
+ 
+                     interpolatedLock.unlock();
+-                    rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary, ext.sharedResources);
++                    rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary);
+                     interpolatedLock.lock();
+                 }
+ 
+@@ -1499,7 +1653,7 @@ namespace RT64 {
+                     if ((rs64_vr_session() == 0) || !(rs64VrLastViews.valid || rs64VrLastScreen)) {
+                         if (rs64VrPending != kVrNone) {
+                             cursorLock.unlock();
+-                            rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary, ext.sharedResources);
++                            rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary);
+                             cursorLock.lock();
+                             continue;
+                         }
+@@ -1513,7 +1667,7 @@ namespace RT64 {
+                     cursorLock.lock();
+                     if (!cursorCondition.wait_for(cursorLock, rs64VrHalfPeriod(), presentReady)) {
+                         cursorLock.unlock();
+-                        rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary, ext.sharedResources);
++                        rs64VrRepeatPending(ext.device, ext.presentGraphicsWorker, ext.shaderLibrary);
+                         cursorLock.lock();
+                     }
+                 }
+diff --git a/src/hle/rt64_present_queue.h b/src/hle/rt64_present_queue.h
+index a6491ee..fd1983c 100644
+--- a/src/hle/rt64_present_queue.h
++++ b/src/hle/rt64_present_queue.h
+@@ -92,7 +92,7 @@ namespace RT64 {
+         void setup(const External &ext);
+         void threadPresent(const Present &present, bool &swapChainValid);
+         // VR, inside a headset frame: draws the frame with the VI pass into the virtual screen's image and ends the frame with it. False = no image.
+-        bool rs64SubmitScreen(RenderTarget *colorTarget, const VI &vi, UserConfiguration::Filtering filtering, bool removeBlackBorders);
++        bool rs64RenderScreen(RenderTarget *colorTarget, const VI &vi, UserConfiguration::Filtering filtering, bool removeBlackBorders);
+         Framebuffer *rs64FollowDraw(Framebuffer *viFb, uint32_t viAddr);
+         bool rs64TransitionBlack(const Present &present, const Framebuffer *viFb);
+         void rs64VrSubmitFrame(const Present &present, RenderTarget *colorTarget, const InterpolatedFrameCounters &frameCounters, int32_t frame, UserConfiguration::Filtering filtering, bool removeBlackBorders);
+diff --git a/src/hle/rt64_rs64_vr.h b/src/hle/rt64_rs64_vr.h
+index 67f8f2b..d93b161 100644
+--- a/src/hle/rt64_rs64_vr.h
++++ b/src/hle/rt64_rs64_vr.h
+@@ -149,6 +149,13 @@ extern "C" {
+     uint32_t rs64_vr_target_rate(void);
+     void rs64_vr_eye_size(uint32_t *width, uint32_t *height);
+ 
++    // The game's video clock in ticks per second: 60, or several per frame while mission logic runs above 30 fps.
++    uint32_t rs64_vi_rate(void);
++
++    // 1 = the present thread draws the 3D view into the controller layer's images, moved to each headset frame's eye poses, and that layer goes out alone;
++    // 0 = the eyes go to the runtime in their own layer at the poses they were rendered at.
++    int rs64_vr_eyes_warped(void);
++
+     // Game units per meter for the eye offset.
+     float rs64_vr_units_per_meter(void);
+ 
+@@ -170,13 +177,17 @@ extern "C" {
+     // Present thread: the virtual screen's image (B8G8R8A8), acquired and waited on; null without one.
+     plume::RenderTexture *rs64_vr_acquire_screen(uint32_t *width, uint32_t *height);
+ 
++    // The virtual screen's image size, and its half width, half height and distance in meters. 1 = the present thread draws it into the controller layer's
++    // images at each headset frame's eye poses; 0 = its own image goes to the runtime as a quad (rs64_vr_acquire_screen).
++    int rs64_vr_screen_in_eyes(uint32_t *width, uint32_t *height, float meters[3]);
++
+     // Present thread: releases acquired images and ends the frame showing the virtual screen.
+     void rs64_vr_end_frame_screen(void);
+ 
+     // Present thread: brightness of the frames it ends from now on (1 = full, 0 = black), for the fade between the virtual screen and the 3D view.
+     void rs64_vr_set_brightness(float brightness);
+ 
+-    // Present thread, after rs64_vr_begin_frame: this frame's eye views and both controllers' grip poses (OpenXR axes, meters). 1 = some controller to draw.
++    // Present thread, after rs64_vr_begin_frame: this frame's eye views and both controllers' grip poses (OpenXR axes, meters; valid = tracked). 0 = no views.
+     int rs64_vr_hands_frame(rs64vr::EyeViews *views, rs64vr::Pose hands[2], int valid[2]);
+ 
+     // Present thread: the runtime's model of one controller (0 left, 1 right) as triangles of position and normal, 6 floats a vertex, in grip space. 0 = not loaded.
+diff --git a/src/hle/rt64_shared_queue_resources.h b/src/hle/rt64_shared_queue_resources.h
+index fb00178..6611ea2 100644
+--- a/src/hle/rt64_shared_queue_resources.h
++++ b/src/hle/rt64_shared_queue_resources.h
+@@ -90,11 +90,9 @@ namespace RT64 {
+         std::vector<std::unique_ptr<RenderTarget>> vrRightTargets;
+         std::vector<rs64vr::EyeViews> vrTargetViews;
+ 
+-        // VR: three depth slots, so the workload always fills one that is neither the last published nor the one the controller pass is reading.
+-        RS64VrDepthSlot vrDepth[3];
+-        std::mutex vrDepthMutex;
+-        int vrDepthPublished = -1;
+-        int vrDepthReading = -1;
++        // VR: both eyes' scene depth of each rendered frame, indexed and guarded like vrTargetViews; frames past the last slot have none.
++        static constexpr uint32_t kVrDepthSlots = 8;
++        RS64VrDepthSlot vrDepth[kVrDepthSlots];
+         InterpolatedFrameCounters interpolatedFrames[2];
+         uint32_t interpolatedFramesIndex = 0;
+         std::mutex interpolatedMutex;
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+index 0334c40..79423e0 100644
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -100,8 +100,7 @@ namespace RT64 {
+         out.valid = true;
+     }
+ 
+-    // VR: the eye poses of rendered frame framesRendered, located now and kept per frame so the present thread submits the same ones, and a depth slot
+-    // the present thread is not reading for the eyes' scene depths.
++    // VR: the eye poses of rendered frame framesRendered, located now and kept per frame with its depth slot, so the present thread submits the same ones.
+     static const rs64vr::EyeViews *rs64VrBeginFrame(SharedQueueResources &shared, uint32_t framesRendered) {
+         std::vector<rs64vr::EyeViews> &views = shared.vrTargetViews;
+         if (views.size() <= framesRendered) {
+@@ -111,14 +110,11 @@ namespace RT64 {
+         rs64_vr_locate(framesRendered + 1, &views[framesRendered]);
+         const rs64vr::EyeViews *vrViews = &views[framesRendered];
+ 
+-        int slot = 0;
+-        std::unique_lock<std::mutex> depthLock(shared.vrDepthMutex);
+-        while ((slot == shared.vrDepthPublished) || (slot == shared.vrDepthReading)) {
+-            slot++;
++        rs64VrDepthSlot = (framesRendered < SharedQueueResources::kVrDepthSlots) ? &shared.vrDepth[framesRendered] : nullptr;
++        if (rs64VrDepthSlot == nullptr) {
++            return vrViews;
+         }
+ 
+-        depthLock.unlock();
+-        rs64VrDepthSlot = &shared.vrDepth[slot];
+         rs64VrDepthSlot->views = *vrViews;
+         rs64VrDepthSlot->unitsPerMeter = rs64_vr_units_per_meter();
+         rs64VrDepthSlot->eyes[0].valid = false;
+@@ -1140,6 +1136,7 @@ namespace RT64 {
+         uint32_t originalRateForTicks = 0;
+         uint32_t displayRateForTicks = 0;
+         bool variableForTicks = false;
++        bool fastClockForTicks = false;
+         int64_t tickStep = 1;
+         int64_t frameSpan = 1;
+         int processCursor = -1;
+@@ -1286,18 +1283,28 @@ namespace RT64 {
+ 
+                     // ROGUESQ_INTERP_VARIABLE: time each real frame by its own VI count instead of the averaged rate, so a frame the game stretched to 3 VIs tweens over 3 VIs.
+                     static const bool s_variable = rs64env::on("ROGUESQ_INTERP_VARIABLE", true);
+-                    const bool variable = s_variable && generateInterpolatedFrames && (workload.viFrameTicks >= 1) && (workload.viFrameTicks <= 8);
++                    const uint32_t viRate = rs64_vi_rate();
++                    const bool fastClock = (rs64_vr_session() != 0) && (viRate > 60) && (workloadConfig.targetRate > 0);
++                    const bool variable = s_variable && generateInterpolatedFrames && (workload.viFrameTicks >= 1) && (workload.viFrameTicks <= (fastClock ? (viRate * 8 / 60) : 8));
+                     if (variable) {
+                         tickStep = 60;
+                         frameSpan = int64_t(workloadConfig.targetRate) * std::min<uint32_t>(workload.viFrameTicks, 4);
++
++                        // VR missions run the video clock several times faster than 60 Hz. Counted at 60, each game frame was cut into several times too many
++                        // tweens at poses ever further ahead, and which of them reached the headset changed from frame to frame. Whole headset frames per game frame.
++                        if (fastClock) {
++                            const int64_t frames = std::max<int64_t>((int64_t(workload.viFrameTicks) * workloadConfig.targetRate + viRate / 2) / viRate, 1);
++                            frameSpan = tickStep * std::min<int64_t>(frames, 4);
++                        }
+                     }
+                     else {
+                         tickStep = workload.viOriginalRate;
+                         frameSpan = workloadConfig.targetRate;
+                     }
+ 
+-                    const bool resetTicks = !generateInterpolatedFrames || (originalRateForTicks != workload.viOriginalRate) || (displayRateForTicks != workloadConfig.targetRate) || !displayRateAboveOriginal || (variableForTicks != variable);
++                    const bool resetTicks = !generateInterpolatedFrames || (originalRateForTicks != workload.viOriginalRate) || (displayRateForTicks != workloadConfig.targetRate) || !displayRateAboveOriginal || (variableForTicks != variable) || (fastClockForTicks != fastClock);
+                     variableForTicks = variable;
++                    fastClockForTicks = fastClock;
+                     if (resetTicks) {
+                         logicalTicks = 0;
+                         displayTicks = 0;
+@@ -1460,11 +1467,6 @@ namespace RT64 {
+                             interpolationTargetKey, interpolationTargetFbPairIndex, rightTargets[framesRendered].get(), 0x100 + framesRendered, false, false, tileInterpolationUsed, lookAtInterpolationUsed,
+                             vrViews, 1);
+ 
+-                        if (rs64VrDepthSlot != nullptr) {
+-                            std::scoped_lock<std::mutex> depthLock(ext.sharedResources->vrDepthMutex);
+-                            ext.sharedResources->vrDepthPublished = int(rs64VrDepthSlot - ext.sharedResources->vrDepth);
+-                        }
+-
+                         rs64VrDepthSlot = nullptr;
+                         rs64VrLeftUs += leftEndMicro - renderTimeMicro;
+                         rs64VrRightUs += workloadTimer.elapsedMicroseconds() - leftEndMicro;
+diff --git a/src/render/rt64_rs64_descriptor_sets.h b/src/render/rt64_rs64_descriptor_sets.h
+index 8a2a6bc..499b40f 100644
+--- a/src/render/rt64_rs64_descriptor_sets.h
++++ b/src/render/rt64_rs64_descriptor_sets.h
+@@ -44,6 +44,26 @@ namespace RT64 {
+         }
+     };
+ 
++    struct RS64VrWarpDescriptorSet : RenderDescriptorSetBase {
++        uint32_t gWarp;
++        uint32_t gSceneDepth;
++        uint32_t gInput;
++        uint32_t gSampler;
++
++        RS64VrWarpDescriptorSet(const RenderSampler *sampler, RenderDevice *device = nullptr) {
++            builder.begin();
++            gWarp = builder.addConstantBuffer(1);
++            gSceneDepth = builder.addTexture(2);
++            gInput = builder.addTexture(3);
++            gSampler = builder.addImmutableSampler(4, &sampler);
++            builder.end();
++
++            if (device != nullptr) {
++                create(device);
++            }
++        }
++    };
++
+     // Adds the half-resolution point light pass to the frame: its constant buffer (view and viewport), the depth and the half-resolution lights.
+     struct RS64LightsUpsampleDescriptorSet : RenderDescriptorSetBase {
+         uint32_t gLights;
+diff --git a/src/render/rt64_shader_library.cpp b/src/render/rt64_shader_library.cpp
+index f2e7ae4..cc43351 100644
+--- a/src/render/rt64_shader_library.cpp
++++ b/src/render/rt64_shader_library.cpp
+@@ -19,6 +19,9 @@
+ #include "shaders/RS64VrHandsVS.hlsl.spirv.h"
+ #include "shaders/RS64VrHandsMeshVS.hlsl.spirv.h"
+ #include "shaders/RS64VrHandsPS.hlsl.spirv.h"
++#include "shaders/RS64VrScreenVS.hlsl.spirv.h"
++#include "shaders/RS64VrScreenPS.hlsl.spirv.h"
++#include "shaders/RS64VrWarpPS.hlsl.spirv.h"
+ #ifndef __APPLE__
+ #   include "shaders/RS64TerrainPSPacks.hlsl.spirv.h"
+ #   include "shaders/RS64ShadowsPS.hlsl.spirv.h"
+@@ -92,6 +95,9 @@
+ #   include "shaders/RS64VrHandsVS.hlsl.dxil.h"
+ #   include "shaders/RS64VrHandsMeshVS.hlsl.dxil.h"
+ #   include "shaders/RS64VrHandsPS.hlsl.dxil.h"
++#   include "shaders/RS64VrScreenVS.hlsl.dxil.h"
++#   include "shaders/RS64VrScreenPS.hlsl.dxil.h"
++#   include "shaders/RS64VrWarpPS.hlsl.dxil.h"
+ #   include "shaders/RS64TerrainPSPacks.hlsl.dxil.h"
+ #   include "shaders/RS64ShadowsPS.hlsl.dxil.h"
+ #   include "shaders/RS64LightsShadowedPS.hlsl.dxil.h"
+@@ -162,6 +168,9 @@
+ #   include "shaders/RS64VrHandsVS.hlsl.metal.h"
+ #   include "shaders/RS64VrHandsMeshVS.hlsl.metal.h"
+ #   include "shaders/RS64VrHandsPS.hlsl.metal.h"
++#   include "shaders/RS64VrScreenVS.hlsl.metal.h"
++#   include "shaders/RS64VrScreenPS.hlsl.metal.h"
++#   include "shaders/RS64VrWarpPS.hlsl.metal.h"
+ #   include "shaders/FbChangesDrawDepthPS.hlsl.metal.h"
+ #   include "shaders/FbReadAnyChangesCS.hlsl.metal.h"
+ #   include "shaders/FbReadAnyFullCS.hlsl.metal.h"
+@@ -749,6 +758,38 @@ namespace RT64 {
+             rs64VrHandsMesh.pipelineLayout = layoutBuilder.create(device);
+             pipelineDesc.pipelineLayout = rs64VrHandsMesh.pipelineLayout.get();
+             rs64VrHandsMesh.pipeline = device->createGraphicsPipeline(pipelineDesc);
++
++            // The virtual screen goes under the controllers in the same images.
++            std::unique_ptr<RenderShader> screenVS = device->createShader(CREATE_SHADER_INPUTS(RS64VrScreenVSBlobDXIL, RS64VrScreenVSBlobSPIRV, RS64VrScreenVSBlobMSL, "VSMain", shaderFormat));
++            std::unique_ptr<RenderShader> screenPS = device->createShader(CREATE_SHADER_INPUTS(RS64VrScreenPSBlobDXIL, RS64VrScreenPSBlobSPIRV, RS64VrScreenPSBlobMSL, "PSMain", shaderFormat));
++            VideoInterfaceDescriptorSet screenSet(samplerLibrary.linear.clampClamp.get());
++            layoutBuilder.begin();
++            layoutBuilder.addPushConstant(0, 0, sizeof(interop::RS64VrHandsCB), RenderShaderStageFlag::VERTEX);
++            layoutBuilder.addDescriptorSet(screenSet);
++            layoutBuilder.end();
++            rs64VrScreen.pipelineLayout = layoutBuilder.create(device);
++            pipelineDesc.vertexShader = screenVS.get();
++            pipelineDesc.pixelShader = screenPS.get();
++            pipelineDesc.inputSlots = nullptr;
++            pipelineDesc.inputSlotsCount = 0;
++            pipelineDesc.inputElements = nullptr;
++            pipelineDesc.inputElementsCount = 0;
++            pipelineDesc.depthEnabled = false;
++            pipelineDesc.depthWriteEnabled = false;
++            pipelineDesc.pipelineLayout = rs64VrScreen.pipelineLayout.get();
++            rs64VrScreen.pipeline = device->createGraphicsPipeline(pipelineDesc);
++
++            // The 3D view's eye image goes there too, moved to the headset frame's pose.
++            std::unique_ptr<RenderShader> warpPS = device->createShader(CREATE_SHADER_INPUTS(RS64VrWarpPSBlobDXIL, RS64VrWarpPSBlobSPIRV, RS64VrWarpPSBlobMSL, "PSMain", shaderFormat));
++            RS64VrWarpDescriptorSet warpSet(samplerLibrary.linear.clampClamp.get());
++            layoutBuilder.begin();
++            layoutBuilder.addDescriptorSet(warpSet);
++            layoutBuilder.end();
++            rs64VrWarp.pipelineLayout = layoutBuilder.create(device);
++            pipelineDesc.vertexShader = fullScreenVertexShader.get();
++            pipelineDesc.pixelShader = warpPS.get();
++            pipelineDesc.pipelineLayout = rs64VrWarp.pipelineLayout.get();
++            rs64VrWarp.pipeline = device->createGraphicsPipeline(pipelineDesc);
+         }
+     }
+ 
+diff --git a/src/render/rt64_shader_library.h b/src/render/rt64_shader_library.h
+index b871d83..c9eb729 100644
+--- a/src/render/rt64_shader_library.h
++++ b/src/render/rt64_shader_library.h
+@@ -44,6 +44,8 @@ namespace RT64 {
+         ShaderRecord rs64TerrainWaterPacks;
+         ShaderRecord rs64VrHands;
+         ShaderRecord rs64VrHandsMesh;
++        ShaderRecord rs64VrScreen;
++        ShaderRecord rs64VrWarp;
+         ShaderRecord rs64LightsDebug;
+         ShaderRecord rs64Shadows;
+         ShaderRecord rs64ShadowsDebug;
+diff --git a/src/shaders/RS64VrScreenPS.hlsl b/src/shaders/RS64VrScreenPS.hlsl
+new file mode 100644
+index 0000000..da67144
+--- /dev/null
++++ b/src/shaders/RS64VrScreenPS.hlsl
+@@ -0,0 +1,9 @@
++// RT64 - VR virtual screen: the game's flat image over black, its outline softened over one pixel. The image is display-encoded and stays so.
++
++Texture2D<float4> gInput : register(t1);
++SamplerState gSampler : register(s2);
++
++float4 PSMain(float4 position : SV_POSITION, float2 uv : TEXCOORD0, float brightness : TEXCOORD1) : SV_TARGET {
++    const float2 edge = saturate(min(uv, 1.0f - uv) / max(fwidth(uv), 1e-6f));
++    return float4(gInput.Sample(gSampler, uv).rgb * (brightness * edge.x * edge.y), 1.0f);
++}
+diff --git a/src/shaders/RS64VrScreenVS.hlsl b/src/shaders/RS64VrScreenVS.hlsl
+new file mode 100644
+index 0000000..bea20f7
+--- /dev/null
++++ b/src/shaders/RS64VrScreenVS.hlsl
+@@ -0,0 +1,17 @@
++// RT64 - VR virtual screen: one upright rectangle in the tracking space, built from the vertex index. gHand.clip maps the tracking space to clip space,
++// rotation[0] is the half width, half height and distance in meters, and color.r the brightness.
++
++#include "shared/rt64_rs64_vr_hands_cb.h"
++
++[[vk::push_constant]] ConstantBuffer<RS64VrHandsCB> gHand : register(b0, space0);
++
++static const float2 kCorners[6] = { float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f) };
++
++void VSMain(uint vertexId : SV_VertexID, out float4 oPosition : SV_POSITION, out float2 oUv : TEXCOORD0, out float oBrightness : TEXCOORD1) {
++    const float2 uv = kCorners[vertexId];
++    const float3 size = gHand.rotation[0].xyz;
++    const float4 p = float4((uv.x * 2.0f - 1.0f) * size.x, (1.0f - uv.y * 2.0f) * size.y, -size.z, 1.0f);
++    oPosition = float4(dot(gHand.clip[0], p), dot(gHand.clip[1], p), dot(gHand.clip[2], p), dot(gHand.clip[3], p));
++    oUv = uv;
++    oBrightness = gHand.color.r;
++}
+diff --git a/src/shaders/RS64VrWarpPS.hlsl b/src/shaders/RS64VrWarpPS.hlsl
+new file mode 100644
+index 0000000..eb95347
+--- /dev/null
++++ b/src/shaders/RS64VrWarpPS.hlsl
+@@ -0,0 +1,81 @@
++// RT64 - VR eye image moved from the pose it was rendered at to the pose of the headset frame that shows it. The scene depth gives near things their
++// own shift when the head moved, not only turned. The image is display-encoded and stays so.
++
++#include "shared/rt64_rs64_vr_hands_cb.h"
++
++ConstantBuffer<RS64VrWarpCB> gWarp : register(b1);
++Texture2D<float> gSceneDepth : register(t2);
++Texture2D<float4> gInput : register(t3);
++SamplerState gSampler : register(s4);
++
++static const float kFarMeters = 10000.0f;
++
++// Meters in front of the rendered eye at `uv`. Where nothing wrote depth, far away.
++float sceneMeters(float2 uv) {
++    const int2 last = int2(gWarp.size.zw) - 1;
++    const float depth = gSceneDepth.Load(int3(clamp(int2(uv * gWarp.size.zw), int2(0, 0), last), 0));
++    const float d = (depth - gWarp.params.z) / gWarp.params.y;
++    const float denom = gWarp.zColumn.z - d * gWarp.wColumn.z;
++    const float z = (d * gWarp.wColumn.w - gWarp.zColumn.w) / ((abs(denom) > 1e-9f) ? denom : 1e-9f);
++    const float meters = z / gWarp.params.x;
++    return ((depth < 1.0f) && (meters > 0.0f)) ? min(meters, kFarMeters) : kFarMeters;
++}
++
++float2 sourceUv(float3 p) {
++    const float2 t = p.xy / max(-p.z, 1e-4f);
++    const float4 f = gWarp.sourceTan;
++    return float2((t.x - f.x) / (f.y - f.x), (f.z - t.y) / (f.z - f.w));
++}
++
++// Catmull-Rom in nine bilinear taps: plain bilinear would soften the whole image.
++float3 sampleSharp(float2 uv) {
++    const float2 size = gWarp.size.xy;
++    const float2 p = uv * size;
++    const float2 c = floor(p - 0.5f) + 0.5f;
++    const float2 f = p - c;
++    const float2 w0 = f * (-0.5f + f * (1.0f - 0.5f * f));
++    const float2 w1 = 1.0f + f * f * (-2.5f + 1.5f * f);
++    const float2 w2 = f * (0.5f + f * (2.0f - 1.5f * f));
++    const float2 w3 = f * f * (-0.5f + 0.5f * f);
++    const float2 w12 = w1 + w2;
++    const float2 u0 = (c - 1.0f) / size;
++    const float2 u12 = (c + w2 / w12) / size;
++    const float2 u3 = (c + 2.0f) / size;
++    float3 sum = 0.0f;
++    sum += gInput.SampleLevel(gSampler, float2(u0.x, u0.y), 0).rgb * (w0.x * w0.y);
++    sum += gInput.SampleLevel(gSampler, float2(u12.x, u0.y), 0).rgb * (w12.x * w0.y);
++    sum += gInput.SampleLevel(gSampler, float2(u3.x, u0.y), 0).rgb * (w3.x * w0.y);
++    sum += gInput.SampleLevel(gSampler, float2(u0.x, u12.y), 0).rgb * (w0.x * w12.y);
++    sum += gInput.SampleLevel(gSampler, float2(u12.x, u12.y), 0).rgb * (w12.x * w12.y);
++    sum += gInput.SampleLevel(gSampler, float2(u3.x, u12.y), 0).rgb * (w3.x * w12.y);
++    sum += gInput.SampleLevel(gSampler, float2(u0.x, u3.y), 0).rgb * (w0.x * w3.y);
++    sum += gInput.SampleLevel(gSampler, float2(u12.x, u3.y), 0).rgb * (w12.x * w3.y);
++    sum += gInput.SampleLevel(gSampler, float2(u3.x, u3.y), 0).rgb * (w3.x * w3.y);
++    return saturate(sum);
++}
++
++float4 PSMain(float4 position : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
++    const float4 f = gWarp.targetTan;
++    const float3 ray = float3(lerp(f.x, f.y, uv.x), lerp(f.z, f.w, uv.y), -1.0f);
++    const float3 dir = float3(dot(gWarp.sourceFromTarget[0].xyz, ray), dot(gWarp.sourceFromTarget[1].xyz, ray), dot(gWarp.sourceFromTarget[2].xyz, ray));
++    const float3 move = float3(gWarp.sourceFromTarget[0].w, gWarp.sourceFromTarget[1].w, gWarp.sourceFromTarget[2].w);
++    if (dir.z >= -1e-3f) {
++        return float4(0.0f, 0.0f, 0.0f, 1.0f);
++    }
++
++    // The turn alone first, then where the ray meets the depth found there.
++    float2 at = sourceUv(dir);
++    if (gWarp.params.w > 0.5f) {
++        for (int i = 0; i < 3; i++) {
++            const float along = max((-sceneMeters(at) - move.z) / dir.z, 0.05f);
++            at = sourceUv(dir * along + move);
++        }
++    }
++
++    // Past the rendered image its border stretches a little, then goes black. The game's scissor leaves the last three columns undrawn.
++    const float2 lowest = 1.0f / gWarp.size.xy;
++    const float2 highest = 1.0f - float2(5.0f, 1.0f) / gWarp.size.xy;
++    const float2 past = max(max(lowest - at, at - highest), 0.0f);
++    const float shown = saturate(1.0f - max(past.x, past.y) * 25.0f);
++    return float4(sampleSharp(clamp(at, lowest, highest)) * (gWarp.extra.x * shown), 1.0f);
++}
+diff --git a/src/shared/rt64_rs64_vr_hands_cb.h b/src/shared/rt64_rs64_vr_hands_cb.h
+index f77ac2c..c43f2f4 100644
+--- a/src/shared/rt64_rs64_vr_hands_cb.h
++++ b/src/shared/rt64_rs64_vr_hands_cb.h
+@@ -25,6 +25,19 @@ namespace interop {
+         float4 params;
+         float4 size;
+     };
++
++    // One eye image moved to the headset frame's pose (RS64VrWarpPS): the rendered eye's space from the shown eye's as rows (meters, OpenXR axes), both fovs'
++    // tangents (left, right, up, down), the depth terms of RS64VrHandsDepthCB, the color and depth sizes, and the brightness in extra.x.
++    struct RS64VrWarpCB {
++        float4 sourceFromTarget[3];
++        float4 targetTan;
++        float4 sourceTan;
++        float4 zColumn;
++        float4 wColumn;
++        float4 params;
++        float4 size;
++        float4 extra;
++    };
+ #ifdef HLSL_CPU
+ };
+ #endif

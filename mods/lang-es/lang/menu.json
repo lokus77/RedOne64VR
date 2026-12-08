@@ -1,0 +1,17 @@
+{
+ "language": "IDIOMA",
+ "mods.by": "DE",
+ "mods.enabled": "ACTIVADO",
+ "mods.failed": "ERROR",
+ "mods.folder": "ABRIR CARPETA DE MODS",
+ "mods.license": "LICENCIA",
+ "mods.none": "NO HAY MODS INSTALADOS",
+ "mods.of": "DE",
+ "mods.off": "NO",
+ "mods.on": "SÍ",
+ "mods.priority": "PRIORIDAD",
+ "mods.restart": "HAY QUE REINICIAR",
+ "mods.settings": "OPCIONES",
+ "mods.title": "MODS",
+ "quit_desktop": "SALIR AL ESCRITORIO"
+}

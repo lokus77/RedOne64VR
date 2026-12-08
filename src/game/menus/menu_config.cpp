@@ -76,6 +76,20 @@ const char* back_text()
 
     static const char* const kBack[] = { "BACK", "ZUR\334CK", "RETOUR", "BACK", "BACK" };
 
+    if (const rs64::lang::Language* mod = rs64::lang::active())
+    {
+        const auto it = mod->front.find(0xA4u);
+
+        if (it != mod->front.end())
+        {
+            static thread_local std::string s_back;
+
+            s_back = rs64::lang::encode_text(it->second);
+
+            return s_back.c_str();
+        }
+    }
+
     return kBack[std::clamp(s_text_language.load(std::memory_order_relaxed), 0, kTextLanguageCount - 1)];
 }
 
@@ -350,7 +364,7 @@ MenuConfig default_config(int lang) {
     language.menu = "options";
     language.type = BType::Action;
     language.transition = "language";
-    language.label = lang < kTextLanguageCount ? kLanguageLabel[lang] : "LANGUAGE";
+    language.label = lang < kTextLanguageCount ? kLanguageLabel[lang] : text_field({ { "t", { { "en", "LANGUAGE" }, { "key", "language" } } } }, "t", lang);
     language.has_index = true;
     language.index = -2;
 
@@ -417,7 +431,7 @@ MenuConfig default_config(int lang) {
     pause_quit.menu = "pause";
     pause_quit.type = BType::Action;
     pause_quit.behavior = "quit";
-    pause_quit.label = "QUIT TO DESKTOP";
+    pause_quit.label = text_field({ { "t", { { "en", "QUIT TO DESKTOP" }, { "key", "quit_desktop" } } } }, "t", lang);
     m.buttons.push_back(std::move(pause_quit));
 
 #endif
@@ -654,6 +668,9 @@ std::unordered_map<std::string, ToggleImpl>& toggles() {
         { "rt_ao", rt_toggle(rs64lights::Feature::AmbientOcclusion) },
         { "rt_gi", rt_toggle(rs64lights::Feature::GlobalIllumination) },
         { "rt_reflections", rt_toggle(rs64lights::Feature::Reflections) },
+
+        { "flight_invert_y", { [] { return input_get([](const rs64::input::Bindings& b) { return b.flight_invert_y ? 1 : 0; }) != 0; },
+                               [] { input_set([](rs64::input::Bindings& b) { b.flight_invert_y = !b.flight_invert_y; }); } } },
 
         // Rumble turned on mid-session also reports the Rumble Pak, so effects start from the next mission (as in the F6 window).
         { "rumble", { [] { return input_get([](const rs64::input::Bindings& b) { return b.rumble.enabled ? 1 : 0; }) != 0; },

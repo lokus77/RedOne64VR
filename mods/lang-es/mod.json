@@ -1,0 +1,11 @@
+{
+ "game_id": "rs64",
+ "id": "lang-es",
+ "display_name": "Castellano",
+ "description": "Textos, subtítulos y menús en castellano.",
+ "version": "1.0.0",
+ "authors": [
+  "LoKuS"
+ ],
+ "minimum_recomp_version": "0.0.0"
+}

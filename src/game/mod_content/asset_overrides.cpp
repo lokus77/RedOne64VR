@@ -568,6 +568,8 @@ extern "C" void rs64_asset_overrides_init()
     // Language mods: extended fonts get blank cells for their code page glyphs (rs64_lang_font_load raises the glyph count to match).
     if (rs64::lang::installed())
     {
+        rs64::lang::load_cartridge_text();
+
         const auto& r = recomp::get_rom();
         const auto rom_word = [&r](uint32_t vram) { return be32(&r[vram - 0x80000400u + 0x1000u]); };
         std::unordered_map<std::string, uint16_t> cell_h;

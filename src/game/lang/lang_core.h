@@ -38,6 +38,7 @@ struct Language {
     std::unordered_map<uint32_t, std::string> front, game, voice;
     std::unordered_map<std::string, std::string> menu;
     std::unordered_map<std::string, GlyphPack> glyphs;
+    nlohmann::json cartridge;
 };
 
 // Menu label text keys (a label map's "key"): per language code, key -> text, from mods' menu_text.json and language mods' lang/menu.json.
@@ -150,6 +151,85 @@ inline std::optional<Language> parse_language(const std::string& manifest, const
     }
 
     return lang;
+}
+
+// One language of a cartridge text file (<bank>_TXT): u16 at 2 = text count, u32 offset per language at 4, there a u16 offset per text. Each byte is XORed with the
+// one before it, a 0 ends the text, and the first text (every text in voice_TXT) starts from 0xF5. Latin-1, returned as UTF-8.
+inline std::vector<std::string> cartridge_texts(const std::vector<uint8_t>& d, int language, bool voice)
+{
+
+    auto u8 = [&d](size_t o) { return o < d.size() ? (uint32_t)d[o] : 0u; };
+    auto u16 = [&u8](size_t o) { return u8(o) << 8 | u8(o + 1); };
+    const size_t count = u16(2), base = (size_t)(u16(4 + 4 * language) << 16 | u16(6 + 4 * language));
+    std::vector<std::string> out;
+
+    if (!count || !base || base + count * 2 > d.size()) return out;
+
+    size_t first = d.size();
+
+    for (size_t i = 0; i < count; ++i) first = std::min(first, base + u16(base + i * 2));
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        size_t p = base + u16(base + i * 2);
+        uint8_t prev = !voice && p > first ? (uint8_t)u8(p - 1) : (uint8_t)0xF5;
+        std::string text;
+
+        for (; p < d.size() && d[p] != prev; prev = d[p++])
+        {
+            const uint8_t c = d[p] ^ prev;
+
+            if (c < 0x80) text += (char)c;
+            else { text += (char)(0xC0 | c >> 6); text += (char)(0x80 | (c & 0x3F)); }
+        }
+
+        out.push_back(std::move(text));
+    }
+
+    return out;
+}
+
+inline void replace_all(std::string& s, const std::string& from, const std::string& to)
+{
+
+    if (from.empty()) return;
+
+    for (size_t at = 0; (at = s.find(from, at)) != std::string::npos; at += to.size()) s.replace(at, from.size(), to);
+}
+
+// lang/cartridge.json: { "language": 4, "replace": { "<bank>": [["from", "to"], ...] }, "crawl": { "<letter>": "<starwars50 character drawn as it>" } }.
+// Fills the ids the mod's own file leaves out from a language the cartridge holds, so the mod ships none of its text. Text equal to the English stays the game's.
+inline void add_cartridge_text(Language& lang, const std::string& bank, const nlohmann::json& j, const std::vector<uint8_t>& file)
+{
+
+    constexpr uint32_t kCrawlFirst = 62, kCrawlLast = 65;
+    auto* table = bank == "front" ? &lang.front : bank == "game" ? &lang.game : bank == "voice" ? &lang.voice : nullptr;
+
+    if (!table || !j.is_object() || !j.contains("language") || !j["language"].is_number_unsigned() || j["language"].get<unsigned>() > 4) return;
+
+    const bool voice = bank == "voice";
+    const auto english = cartridge_texts(file, 0, voice);
+    auto texts = cartridge_texts(file, j["language"].get<int>(), voice);
+
+    auto pairs = [](const nlohmann::json& list, std::string& t) {
+        for (const auto& r : list)
+            if (r.is_array() && r.size() == 2 && r[0].is_string() && r[1].is_string()) replace_all(t, r[0].get<std::string>(), r[1].get<std::string>());
+    };
+
+    for (uint32_t id = 0; id < texts.size(); ++id)
+    {
+        std::string& t = texts[id];
+
+        if (table->count(id)) continue;
+
+        if (j.contains("replace") && j["replace"].is_object() && j["replace"].contains(bank)) pairs(j["replace"][bank], t);
+
+        if (bank == "front" && id >= kCrawlFirst && id <= kCrawlLast && j.contains("crawl") && j["crawl"].is_object())
+            for (const auto& [from, to] : j["crawl"].items())
+                if (to.is_string()) replace_all(t, from, to.get<std::string>());
+
+        if (id < english.size() && t != english[id]) (*table)[id] = std::move(t);
+    }
 }
 
 // Runtime code page: ASCII draws as itself; any other character borrows a byte 0x80-0xFE whose glyph the host writes into every loaded font.

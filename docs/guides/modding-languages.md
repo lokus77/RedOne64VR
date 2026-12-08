@@ -15,6 +15,7 @@ my-language/
   lang/front.json           front-end text (menus, briefings, SELECT LEVEL)
   lang/game.json            in-mission text (pause menu, HUD messages)
   lang/voice.json           subtitles for voice lines
+  lang/cartridge.json       optional: take the rest of the text from a language the cartridge holds
   lang/menu.json            optional: menu mod labels by text key (adding-menus-and-buttons.md#languages)
   lang/glyphs/<font>.bin    one glyph pack per game font
 ```
@@ -35,6 +36,18 @@ Each text file is a JSON object from text id to UTF-8 text. Ids are decimal with
 To find an id, map a range of ids to their own numbers and read them off the screen, e.g. `"160": "160"`, `"161": "161"`, ... Some ids on the main menu and OPTIONS page: 162 START, 163 OPTIONS, 164 BACK, 172 BIOGRAPHIES, 175 GAME SETTINGS.
 
 ASCII characters (0x20-0x7E) always draw with the game's own glyphs, and a pack can't replace them; the menu font has only capitals, digits and some punctuation, so lower-case Latin text shows blanks there. Every other character needs a glyph in the pack of the font that shows it.
+
+### Text the cartridge already holds
+
+The text files in the USA ROM have five languages: English, German, French and two the game never offers. Language 4 is Castilian Spanish, nearly complete. `lang/cartridge.json` fills every id the mod's own files leave out from one of them, read from the player's ROM, so the mod ships none of the game's text ([mods/lang-es](../../mods/lang-es) does this):
+
+```json
+{ "language": 4,
+  "replace": { "front": [["CORELIA", "CORELLIA"]], "game": [], "voice": [] },
+  "crawl": { "ñ": "6" } }
+```
+
+`replace` corrects that text, in order. `crawl` applies to the opening crawls (front ids 62-65), whose font takes no glyph pack: each letter is written as a character of that font, which the mod redraws with a patch of `fonts/starwars50`.
 
 ## Glyph packs
 

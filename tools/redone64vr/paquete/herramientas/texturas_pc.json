@@ -1,0 +1,982 @@
+{
+ "configuration": {
+  "autoPath": "rt64",
+  "configurationVersion": 3,
+  "hashVersion": 5,
+  "defaultOperation": "stream",
+  "defaultShift": "half"
+ },
+ "textures": [
+  {
+   "path": "explosiones/explo2_explo000.dds",
+   "hashes": {
+    "rt64": "6648069a072ad837",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo000_masc.dds",
+   "hashes": {
+    "rt64": "4f7a46e722c3aad0",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo008.dds",
+   "hashes": {
+    "rt64": "1d10f7eb729f050e",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo008_masc.dds",
+   "hashes": {
+    "rt64": "f7815c9a9548c2f4",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo016.dds",
+   "hashes": {
+    "rt64": "683b95b3f7dcb58f",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo016_masc.dds",
+   "hashes": {
+    "rt64": "76cf52be7293a339",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo024.dds",
+   "hashes": {
+    "rt64": "80d61313751ce5d3",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo024_masc.dds",
+   "hashes": {
+    "rt64": "c284873391eefcb2",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo032.dds",
+   "hashes": {
+    "rt64": "ac4a00b63b6ac189",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo032_masc.dds",
+   "hashes": {
+    "rt64": "bc7e8c16369553ee",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo040.dds",
+   "hashes": {
+    "rt64": "bc3dc65559074e92",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo040_masc.dds",
+   "hashes": {
+    "rt64": "37566a8358610321",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo048.dds",
+   "hashes": {
+    "rt64": "837b2a4cfb933a2c",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo048_masc.dds",
+   "hashes": {
+    "rt64": "a687d5a4cc263c87",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo056.dds",
+   "hashes": {
+    "rt64": "e5d42b47f82fd596",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo056_masc.dds",
+   "hashes": {
+    "rt64": "98c5ac0a6c8fbe5b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo064.dds",
+   "hashes": {
+    "rt64": "e5c66377e4930c0a",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo064_masc.dds",
+   "hashes": {
+    "rt64": "77ee62eba09ec61b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo072.dds",
+   "hashes": {
+    "rt64": "365e5ad08562273b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo072_masc.dds",
+   "hashes": {
+    "rt64": "6cd299d6c0a5de25",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo080.dds",
+   "hashes": {
+    "rt64": "3ea746e43a838ee5",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo080_masc.dds",
+   "hashes": {
+    "rt64": "d667d056d99a756d",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo088.dds",
+   "hashes": {
+    "rt64": "a31af5b185678945",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo088_masc.dds",
+   "hashes": {
+    "rt64": "0589d48d6ea30254",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo096.dds",
+   "hashes": {
+    "rt64": "a13b76ead3d2fa39",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo096_masc.dds",
+   "hashes": {
+    "rt64": "2ba15c7b69212255",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo104.dds",
+   "hashes": {
+    "rt64": "594fb629121eccdb",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo104_masc.dds",
+   "hashes": {
+    "rt64": "74f50a70873b9489",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo112.dds",
+   "hashes": {
+    "rt64": "23fc82fc90248739",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo112_masc.dds",
+   "hashes": {
+    "rt64": "947cc7f52daf2105",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo120.dds",
+   "hashes": {
+    "rt64": "de1835241f89e9f0",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo120_masc.dds",
+   "hashes": {
+    "rt64": "260c7b4ef3c361b0",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo128.dds",
+   "hashes": {
+    "rt64": "ac6543a93b5243df",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo128_masc.dds",
+   "hashes": {
+    "rt64": "28dbf326cb350f5b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo136.dds",
+   "hashes": {
+    "rt64": "e1df7ed1b0fe254b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo136_masc.dds",
+   "hashes": {
+    "rt64": "e0b70642e4ac1f0a",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo144.dds",
+   "hashes": {
+    "rt64": "c81037ac9259d4f4",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo144_masc.dds",
+   "hashes": {
+    "rt64": "07c2b46f798cbf0e",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo152.dds",
+   "hashes": {
+    "rt64": "0612baf67ca6ebe4",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2_explo152_masc.dds",
+   "hashes": {
+    "rt64": "e9fb22b4c2f3c33e",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo004.dds",
+   "hashes": {
+    "rt64": "6963bbf6061403ac",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo004_masc.dds",
+   "hashes": {
+    "rt64": "f44df7953fa49c15",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo012.dds",
+   "hashes": {
+    "rt64": "5fdf9cf472233308",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo012_masc.dds",
+   "hashes": {
+    "rt64": "ae40ab8b8c0d518d",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo020.dds",
+   "hashes": {
+    "rt64": "9ffd2e407544fd62",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo020_masc.dds",
+   "hashes": {
+    "rt64": "0936886f6f17b978",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo028.dds",
+   "hashes": {
+    "rt64": "6f73311f25b21ab9",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo028_masc.dds",
+   "hashes": {
+    "rt64": "392f5f4d4a6cd085",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo036.dds",
+   "hashes": {
+    "rt64": "de82ab583cfadcdb",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo036_masc.dds",
+   "hashes": {
+    "rt64": "3980a1911ef2a7b3",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo044.dds",
+   "hashes": {
+    "rt64": "2810e25febd910f0",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo044_masc.dds",
+   "hashes": {
+    "rt64": "33a9494850dc76b5",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo052.dds",
+   "hashes": {
+    "rt64": "5ff10df21d5a3810",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo052_masc.dds",
+   "hashes": {
+    "rt64": "9568d7b73b05be08",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo060.dds",
+   "hashes": {
+    "rt64": "f9dd2a25501cc9fa",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo060_masc.dds",
+   "hashes": {
+    "rt64": "eb9371e8d96313eb",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo068.dds",
+   "hashes": {
+    "rt64": "9d27c81fb970af17",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo068_masc.dds",
+   "hashes": {
+    "rt64": "dc4ceb2ba15ba430",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo076.dds",
+   "hashes": {
+    "rt64": "e57cbe719d51d2ca",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo076_masc.dds",
+   "hashes": {
+    "rt64": "ebc346587c8af888",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo084.dds",
+   "hashes": {
+    "rt64": "d0d1f9733b031bfc",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo084_masc.dds",
+   "hashes": {
+    "rt64": "955e696ae5f143fe",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo092.dds",
+   "hashes": {
+    "rt64": "d8be7c2655e7d26f",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo092_masc.dds",
+   "hashes": {
+    "rt64": "7537c82fd420489e",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo100.dds",
+   "hashes": {
+    "rt64": "6ab43aa820215f54",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo100_masc.dds",
+   "hashes": {
+    "rt64": "2594b7d486433793",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo108.dds",
+   "hashes": {
+    "rt64": "2f478284681688bc",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo108_masc.dds",
+   "hashes": {
+    "rt64": "d903b10d1eb22eb6",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo116.dds",
+   "hashes": {
+    "rt64": "7e7d27a61aa7e2cc",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo116_masc.dds",
+   "hashes": {
+    "rt64": "fa2bdc5dc283f754",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo124.dds",
+   "hashes": {
+    "rt64": "7ed23f77c6e835cf",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo124_masc.dds",
+   "hashes": {
+    "rt64": "16bf16a111858765",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo132.dds",
+   "hashes": {
+    "rt64": "59377e7b5d4aa8e9",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo132_masc.dds",
+   "hashes": {
+    "rt64": "da881fd74f9c9df9",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo140.dds",
+   "hashes": {
+    "rt64": "d2694cb3348e3831",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo140_masc.dds",
+   "hashes": {
+    "rt64": "4ab60115f0cad9c9",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo148.dds",
+   "hashes": {
+    "rt64": "5cecddc00f050e79",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "explosiones/explo2hi_explo148_masc.dds",
+   "hashes": {
+    "rt64": "fdf4947e5834b7f0",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build10.dds",
+   "hashes": {
+    "rt64": "916a577027bf8ab9",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build08.dds",
+   "hashes": {
+    "rt64": "8063471ea8fae9c1",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build01.dds",
+   "hashes": {
+    "rt64": "8246f80763bab7c5",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/b_tb7_hi.dds",
+   "hashes": {
+    "rt64": "0642162bc2992e3e",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build05.dds",
+   "hashes": {
+    "rt64": "13af988d94925579",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build06.dds",
+   "hashes": {
+    "rt64": "b43aabb883a092e7",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "edificios/build02.dds",
+   "hashes": {
+    "rt64": "4800386aaedbc306",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_bomb.dds",
+   "hashes": {
+    "rt64": "2c792a30cea2a657",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_bomb.dds",
+   "hashes": {
+    "rt64": "db0c7502cd4cb45d",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_clust.dds",
+   "hashes": {
+    "rt64": "ffddc7a935217fd7",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_clust.dds",
+   "hashes": {
+    "rt64": "3581e24cc86d7ace",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_lv1.dds",
+   "hashes": {
+    "rt64": "c0841675c57ca32a",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_lv1.dds",
+   "hashes": {
+    "rt64": "a1d5b64c43cc19e4",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_lv2.dds",
+   "hashes": {
+    "rt64": "73ccf4aa4bdb8fc3",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_lv2.dds",
+   "hashes": {
+    "rt64": "3c74b22df06d7493",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_lv3.dds",
+   "hashes": {
+    "rt64": "b5bc4bd18c1c56ee",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_lv3.dds",
+   "hashes": {
+    "rt64": "56dd089f35c3f23d",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_missl.dds",
+   "hashes": {
+    "rt64": "d71ea63e2c0d1f24",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_missl.dds",
+   "hashes": {
+    "rt64": "b7ece77fd23feebc",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_2_torp.dds",
+   "hashes": {
+    "rt64": "32e121343fe906ad",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_2_torp.dds",
+   "hashes": {
+    "rt64": "4a090a4231129502",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_awing.dds",
+   "hashes": {
+    "rt64": "a60022829233643b",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_awing.dds",
+   "hashes": {
+    "rt64": "3e2e23761196d2fa",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_falcon.dds",
+   "hashes": {
+    "rt64": "9b2607c18171c441",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_falcon.dds",
+   "hashes": {
+    "rt64": "7e6dc2443f70b69c",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_intercept.dds",
+   "hashes": {
+    "rt64": "6e7beea81bd131c6",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_intercept.dds",
+   "hashes": {
+    "rt64": "9861843986f1bb8c",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_koelsch.dds",
+   "hashes": {
+    "rt64": "4872a6fed5cc2294",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_koelsch.dds",
+   "hashes": {
+    "rt64": "eeb63e3edefa9db5",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_spdr.dds",
+   "hashes": {
+    "rt64": "ca401adcf97d5e5d",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_spdr.dds",
+   "hashes": {
+    "rt64": "8825f699f276b2fa",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_t16.dds",
+   "hashes": {
+    "rt64": "30da90b22bddcc31",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_t16.dds",
+   "hashes": {
+    "rt64": "40f4706fdb175183",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_vwing.dds",
+   "hashes": {
+    "rt64": "b7f5a6dfb848f447",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_vwing.dds",
+   "hashes": {
+    "rt64": "1b89fa99ecc99ef1",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_xwing.dds",
+   "hashes": {
+    "rt64": "19768801d4693681",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_xwing.dds",
+   "hashes": {
+    "rt64": "de93863c3afbbb0a",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/1v_ywing.dds",
+   "hashes": {
+    "rt64": "948322cce5caf115",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/ov_ywing.dds",
+   "hashes": {
+    "rt64": "22ae70007d417bbf",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/radar_0.dds",
+   "hashes": {
+    "rt64": "381b744d2acce46a",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/radar_1.dds",
+   "hashes": {
+    "rt64": "be29764b0f988bdb",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/radar_2.dds",
+   "hashes": {
+    "rt64": "9b115b85d54b54f3",
+    "rice": ""
+   },
+   "operation": "preload"
+  },
+  {
+   "path": "hud/radar_3.dds",
+   "hashes": {
+    "rt64": "ad043a890f7f9b58",
+    "rice": ""
+   },
+   "operation": "preload"
+  }
+ ],
+ "operationFilters": [],
+ "shiftFilters": [],
+ "extraFiles": []
+}

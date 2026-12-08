@@ -376,6 +376,48 @@ int main() {
         CHECK(encode(cp, "アイ", false, nullptr).size() == first.size());
     }
 
+    // cartridge_text_fills_what_the_mod_leaves_out
+    {
+        // One bank, two texts, languages 0 ("HI", "NO") and 4 ("HOLÁ", "NO"), each text XOR chained from the byte before it.
+        auto bank = [](bool voice) {
+            std::vector<uint8_t> d(24, 0);
+            d[3] = 2;
+            auto language = [&](int l, std::vector<std::string> texts) {
+                const size_t base = d.size();
+                d[4 + l * 4 + 3] = (uint8_t)base;
+                d.resize(base + 4);
+                uint8_t prev = 0xF5;
+
+                for (size_t i = 0; i < texts.size(); ++i)
+                {
+                    d[base + i * 2 + 1] = (uint8_t)(d.size() - base);
+
+                    if (voice) prev = 0xF5;
+
+                    for (const char c : texts[i]) d.push_back(prev ^= (uint8_t)c);
+
+                    d.push_back(prev);
+                }
+            };
+            language(0, { "HI", "NO" });
+            language(4, { "HOL\xC1", "NO" });
+            return d;
+        };
+        const auto j = nlohmann::json::parse(R"({ "language": 4, "replace": { "voice": [["HO", "JO"]] } })");
+        Language lang;
+
+        add_cartridge_text(lang, "front", j, bank(false));
+        add_cartridge_text(lang, "voice", j, bank(true));
+        CHECK(lang.front.size() == 1 && lang.front.at(0) == "HOLÁ");
+        CHECK(lang.voice.at(0) == "JOLÁ");
+
+        lang.front = { { 0, "PROPIO" } };
+        add_cartridge_text(lang, "front", j, bank(false));
+        CHECK(lang.front.at(0) == "PROPIO");
+        add_cartridge_text(lang, "game", j, {});
+        CHECK(lang.game.empty());
+    }
+
     std::printf("lang_test: ok\n");
 
     return 0;

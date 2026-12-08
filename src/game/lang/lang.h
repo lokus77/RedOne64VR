@@ -11,6 +11,9 @@ namespace rs64::lang {
 // Reads lang/language.json (+ front/game/voice.json) from each enabled mod, once.
 void load_all();
 
+// Adds the text a mod's lang/cartridge.json takes from the cartridge. Once, at game start: the languages load before the ROM does.
+void load_cartridge_text();
+
 const Language* find(const std::string& code);
 
 // Built-ins first (en, de, fr), then mod languages in mod load order.

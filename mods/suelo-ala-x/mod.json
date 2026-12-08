@@ -1,0 +1,12 @@
+{
+ "game_id": "rs64",
+ "id": "suelo-ala-x",
+ "display_name": "X-wing cockpit floor",
+ "description": "Closes the floor and the back of the X-wing's cockpit, open in the original game. / Cierra el suelo y la parte trasera de la cabina del ala-X.",
+ "version": "1.0.0",
+ "authors": [
+  "LoKuS"
+ ],
+ "minimum_recomp_version": "0.0.0",
+ "enabled_by_default": true
+}
