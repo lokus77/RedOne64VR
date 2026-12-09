@@ -53,6 +53,8 @@ Cambios respecto al original:
 
 **Mandos VR**
 
+![Mandos VR](screenshots/controles_es.jpg)
+
 | Control | Acción |
 | --- | --- |
 | Stick izquierdo | Pilotar |
