@@ -19,6 +19,8 @@ Changes from the original:
 
 **VR controllers**
 
+![VR controllers](screenshots/controles_en.jpg)
+
 | Control | Action |
 | --- | --- |
 | Left stick | Steer |
